@@ -32,6 +32,8 @@ struct pdp11
   Types::RegistersT registers{};
   Types::Bus unibus;
 
+  pdp11() { unibus.attach_psw(&registers[Types::status]); }
+
   bool halted = false;
   bool waiting = false;
   bool faulted = false;

@@ -21,8 +21,9 @@ Boot Unix v2.
 - RF11/RS11 disk foundation is in place: image loading, DMA, interrupts, switch
   register and `--boot-rf` bootstrap.
 - KW11-L line clock is implemented, including WAIT wake-up.
-- The warm UNIX kernel still stalls in early clock/init code; no login prompt
-  yet.
+- PSW writes at `177776` and CMPB byte compare were added for the RF kernel.
+- The warm UNIX kernel now gets past those points but still stalls in a later
+  clock-handler loop; no login prompt yet.
 - Next: continue boot debugging, then the graphical console.
 
 ## Build

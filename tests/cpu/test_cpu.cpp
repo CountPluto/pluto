@@ -380,6 +380,18 @@ TEST(cpu_console_input)
   t.expect_true(cpu.halted, "halted");
 }
 
+TEST(cpu_psw_memory_mapping)
+{
+  pdp11 cpu;
+  cpu.reset();
+  cpu.registers[Types::status] = 000340;
+
+  cpu.unibus.write_word(0177776, 000240);
+
+  t.expect_eq(cpu.registers[Types::status], 000240, "PSW write");
+  t.expect_eq(cpu.unibus.read_word(0177776), 000240, "PSW read");
+}
+
 TEST(cpu_step_limit)
 {
   pdp11 cpu;

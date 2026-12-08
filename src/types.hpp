@@ -140,6 +140,8 @@ public:
     return std::get<Device>(devices_);
   }
 
+  void attach_psw(std::uint16_t* psw) noexcept { psw_ = psw; }
+
   [[nodiscard]] RamT& ram() noexcept { return ram_; }
   [[nodiscard]] const RamT& ram() const noexcept { return ram_; }
   [[nodiscard]] std::size_t size() const noexcept { return ram_.size(); }
@@ -149,6 +151,13 @@ public:
 
   [[nodiscard]] std::uint16_t read_word(const std::uint16_t address) const
   {
+    if (address == 0177776) {
+      return psw_ != nullptr ? *psw_ : psw_storage_;
+    }
+    if (address == 0177777) {
+      return static_cast<std::uint16_t>(
+        (psw_ != nullptr ? *psw_ : psw_storage_) >> 8);
+    }
     if (address < ram_.size()) {
       if ((address & 1U) != 0U ||
           static_cast<std::size_t>(address) + 1 >= ram_.size()) {
@@ -178,6 +187,15 @@ public:
 
   void write_word(const std::uint16_t address, const std::uint16_t value)
   {
+    if (address == 0177776) {
+      (psw_ != nullptr ? *psw_ : psw_storage_) = value;
+      return;
+    }
+    if (address == 0177777) {
+      std::uint16_t& psw = psw_ != nullptr ? *psw_ : psw_storage_;
+      psw = static_cast<std::uint16_t>((psw & 0x00ff) | (value << 8));
+      return;
+    }
     if (address < ram_.size()) {
       if ((address & 1U) != 0U ||
           static_cast<std::size_t>(address) + 1 >= ram_.size()) {
@@ -206,6 +224,14 @@ public:
 
   [[nodiscard]] std::uint8_t read_byte(const std::uint16_t address) const
   {
+    if (address == 0177776) {
+      return static_cast<std::uint8_t>(
+        (psw_ != nullptr ? *psw_ : psw_storage_) & 0xff);
+    }
+    if (address == 0177777) {
+      return static_cast<std::uint8_t>(
+        (psw_ != nullptr ? *psw_ : psw_storage_) >> 8);
+    }
     if (address < ram_.size()) {
       return ram_[address];
     }
@@ -229,6 +255,16 @@ public:
 
   void write_byte(const std::uint16_t address, const std::uint8_t value)
   {
+    if (address == 0177776) {
+      std::uint16_t& psw = psw_ != nullptr ? *psw_ : psw_storage_;
+      psw = static_cast<std::uint16_t>((psw & 0xff00) | value);
+      return;
+    }
+    if (address == 0177777) {
+      std::uint16_t& psw = psw_ != nullptr ? *psw_ : psw_storage_;
+      psw = static_cast<std::uint16_t>((psw & 0x00ff) | (value << 8));
+      return;
+    }
     if (address < ram_.size()) {
       ram_[address] = value;
       return;
@@ -327,6 +363,8 @@ private:
   RamT ram_{};
   std::tuple<Devices...> devices_{};
   std::optional<Interrupt> pending_interrupt_{};
+  std::uint16_t* psw_ = nullptr;
+  std::uint16_t psw_storage_ = 0;
   mutable bool bus_error_ = false;
 };
 
