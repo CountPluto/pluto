@@ -18,12 +18,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "ka11.hpp"
 #include "loader.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <optional>
 #include <poll.h>
+#include <thread>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -372,9 +374,17 @@ main(int argc, char** argv)
     if (trace) {
       print_trace(cpu);
     }
+
+    // WAIT is an idle state: advance devices and accept wake-up interrupts,
+    // but do not consume the instruction budget while the console is idle.
+    if (cpu.waiting) {
+      (void)cpu.step();
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      continue;
+    }
+
     if (!cpu.step()) {
       if (cpu.waiting) {
-        ++executed; // waiting ticks also count against the step limit
         continue;
       }
       break;
