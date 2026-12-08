@@ -26,7 +26,7 @@ struct SwabCases
     { "swab_zero", 0, 0, {}, flag::z },
     { "swab_zero_low_byte_with_nonzero_high_byte", 0000012, 005000, {}, flag::z },
     { "swab_negative_from_low_byte", 0100000, 0000200, {}, flag::n },
-    { "swab_clears_v_and_c", 012345, 0162424, flag::all, {} },
+    { "swab_preserves_v_clears_c", 012345, 0162424, flag::all, flag::v },
   });
 };
 REGISTER_SUITE(SwabCases);

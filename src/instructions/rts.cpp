@@ -30,5 +30,7 @@ Instructions::rts(Types::MemoryT& memory,
   uint8_t reg = instruction.destination[0];
   registers[Registers::program_counter] = registers[reg];
   registers[reg] = read_word(memory, registers[Registers::stack_pointer]);
-  registers[Registers::stack_pointer] += 2;
+  if (reg != Registers::stack_pointer) {
+    registers[Registers::stack_pointer] += 2;
+  }
 }

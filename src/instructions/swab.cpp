@@ -22,7 +22,7 @@ using namespace Types;
 static void
 set_status(StatusRegister status, uint16_t value, bool is_byte)
 {
-  status.unset_overflow();
+  // The 11/20 leaves V unchanged in SWAB.
   status.unset_carry();
   (value & 0x00ff) == 0 ? status.set_zero() : status.unset_zero();
   uint8_t lower = value & 0xff;

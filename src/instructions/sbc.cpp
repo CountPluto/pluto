@@ -1,19 +1,3 @@
-/*
-Copyright (C) 2026 Amritpal Singh
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published
-by the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
-*/
 #include "../utilities.hpp"
 #include "instructions.hpp"
 
@@ -21,22 +5,24 @@ using namespace Instructions;
 using namespace Types;
 
 static void
-set_status(StatusRegister status, uint16_t value, bool is_byte)
+set_status(StatusRegister status,
+           uint16_t old_value,
+           uint16_t result,
+           bool old_carry,
+           bool is_byte)
 {
-  status.set_negative_zero(value, is_byte);
-
+  status.set_negative_zero(result, is_byte);
   if (is_byte) {
-    ((value & 0xff) == signed_byte_max_octal)
-      ? status.set_overflow()
-      : status.unset_overflow(); // 0o200 == 128
-    (value & 0xff) == 0 && status.get_carry() ? status.unset_carry()
-                                              : status.set_carry();
+    const uint8_t old_byte = static_cast<uint8_t>(old_value);
+    (old_carry && old_byte == 0177) ? status.set_overflow()
+                                    : status.unset_overflow();
+    (old_carry && old_byte == 0377) ? status.set_carry()
+                                    : status.unset_carry();
   } else {
-    value == signed_word_max_octal
-      ? status.set_overflow()
-      : status.unset_overflow(); // 0o100000 == 32768
-    value == 0 && status.get_carry() ? status.unset_carry()
-                                     : status.set_carry();
+    (old_carry && old_value == 077777) ? status.set_overflow()
+                                       : status.unset_overflow();
+    (old_carry && old_value == 0177777) ? status.set_carry()
+                                        : status.unset_carry();
   }
 }
 
@@ -45,19 +31,18 @@ Instructions::sbc(MemoryT& memory,
                   RegistersT& registers,
                   Instruction instruction)
 {
-  uint16_t reg_index = instruction.destination[0];
-  bool is_byte = instruction.dest_type == DestinationType::Byte;
-  Instructions::Mode mode = instruction.mode[0];
+  const uint16_t reg_index = instruction.destination[0];
+  const bool is_byte = instruction.dest_type == DestinationType::Byte;
+  const Mode mode = instruction.mode[0];
   StatusRegister state(registers[Registers::status]);
-  Operand operand =
+  const Operand operand =
     resolve_operand(memory, registers, reg_index, mode, is_byte);
 
-  uint16_t value = read_operand(memory, registers, operand, is_byte);
-  if (state.get_carry()) {
-    value--;
-  }
+  const uint16_t old_value =
+    read_operand(memory, registers, operand, is_byte);
+  const bool old_carry = state.get_carry();
+  const uint16_t result = old_carry ? old_value - 1 : old_value;
 
-  write_operand(memory, registers, operand, value, is_byte);
-
-  set_status(state, value, is_byte);
+  write_operand(memory, registers, operand, result, is_byte);
+  set_status(state, old_value, result, old_carry, is_byte);
 }
