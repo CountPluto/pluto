@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-270 passed, 0 failed, 270 total (657 checks)
+273 passed, 0 failed, 273 total (663 checks)
 ```
 
 All covered instructions, CPU integration tests, Bus and device tests pass. The
@@ -215,6 +215,9 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `rf11_interrupt_and_dcs_read_acknowledges` | RF11 vector 204/BR5 |
 | `rf11_boot_block_address` | RF11 track 120 boot mapping |
 | `switch_register_reads_value` | console switch register 177570 |
+| `ke11a_accumulator_and_mq` | EAE AC/MQ registers |
+| `ke11a_multiply` | EAE multiply |
+| `ke11a_divide` | EAE divide |
 | `rf11_acknowledge_clears_only_rf11_source` | source-specific RF11 interrupt ack |
 | `kw11l_monitor_sets_and_clears` | line-clock monitor bit |
 | `kw11l_interrupt` | line-clock vector 100/BR6 |
@@ -245,7 +248,7 @@ Branch conditions follow the handbook pages 69-88.
 
 ## Test findings
 
-All 270 tests pass. The main issues found and fixed while building this suite
+All 273 tests pass. The main issues found and fixed while building this suite
 were:
 
 - register writes falling through into memory location 0;

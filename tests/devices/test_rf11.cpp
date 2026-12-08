@@ -151,7 +151,7 @@ TEST(rf11_acknowledge_clears_only_rf11_source)
   const auto rf_request = bus.pending_interrupt();
   t.expect_true(rf_request.has_value(), "rf request");
   t.expect_eq(rf_request->interrupt.priority, 5, "rf priority");
-  t.expect_eq(rf_request->source, 3, "rf source");
+  t.expect_eq(rf_request->source, 4, "rf source");
 
   bus.acknowledge_interrupt(rf_request->source);
 

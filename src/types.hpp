@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define ICE_PDP_TYPES_H
 
 #include "bus_access.hpp"
+#include "devices/ke11a.hpp"
 #include "devices/kl11.hpp"
 #include "devices/kw11l.hpp"
 #include "devices/rf11.hpp"
@@ -440,7 +441,8 @@ private:
 };
 
 // Production bus. The fixed device tuple is the complete attached device set.
-using Bus = BasicBus<Devices::KL11, Devices::KW11L, Devices::RF11, Devices::SwitchRegister>;
+using Bus = BasicBus<Devices::KE11A, Devices::KL11, Devices::KW11L, Devices::RF11,
+                        Devices::SwitchRegister>;
 using MemoryT = Bus;
 
 } // namespace Types
