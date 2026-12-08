@@ -50,10 +50,13 @@ flag_text(const std::uint16_t psw)
 
 } // namespace
 
-MainWindow::MainWindow(std::string image_path, QWidget* parent)
+MainWindow::MainWindow(std::string image_path,
+                       const bool show_boot_animation,
+                       QWidget* parent)
   : QMainWindow(parent), image_path_(std::move(image_path))
 {
   build_ui();
+  console_->set_animation_enabled(show_boot_animation);
   boot();
 
   timer_ = new QTimer(this);
@@ -280,6 +283,7 @@ MainWindow::ui_tick()
     }
     console_->refresh();
   }
+  console_->tick_animation();
   update_debug_view();
 }
 

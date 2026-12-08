@@ -77,8 +77,11 @@ it remains unit-testable. Add `QOpenGLWidget`/shader effects only if the
   console output queue.
 - KL11 context-aware input/output callbacks.
 - Login and shell input verified headlessly.
-- Headless screenshot/console-text smoke option:
-  `--screenshot FILE` and `--type TEXT`.
+- Skippable CRT startup animation: power-on beam, PLUTO title, device
+  diagnostics, progress bar and fade into the guest console.
+- Headless screenshot/console-text smoke options:
+  `--screenshot FILE`, `--screenshot-delay MS`, `--type TEXT` and
+  `--no-boot-animation`.
 
 ## Screen layout
 

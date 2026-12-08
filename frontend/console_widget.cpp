@@ -19,12 +19,55 @@ ConsoleWidget::ConsoleWidget(QWidget* parent) : QWidget(parent)
   setFocusPolicy(Qt::StrongFocus);
   setMinimumSize(640, 420);
   setAttribute(Qt::WA_OpaquePaintEvent);
+  start_animation();
 }
 
 void
 ConsoleWidget::set_input_handler(std::function<void(std::uint8_t)> handler)
 {
   input_handler_ = std::move(handler);
+}
+
+void
+ConsoleWidget::start_animation()
+{
+  if (!animation_enabled_) {
+    animation_active_ = false;
+    return;
+  }
+  animation_timer_.start();
+  animation_active_ = true;
+  update();
+}
+
+void
+ConsoleWidget::skip_animation()
+{
+  if (animation_active_) {
+    animation_active_ = false;
+    update();
+  }
+}
+
+void
+ConsoleWidget::set_animation_enabled(const bool enabled)
+{
+  animation_enabled_ = enabled;
+  if (!enabled) {
+    animation_active_ = false;
+    update();
+  }
+}
+
+void
+ConsoleWidget::tick_animation()
+{
+  if (animation_active_) {
+    if (animation_timer_.elapsed() >= 3000) {
+      animation_active_ = false;
+    }
+    update();
+  }
 }
 
 void
@@ -137,11 +180,134 @@ ConsoleWidget::paintEvent(QPaintEvent*)
     painter.drawLine(QPointF(screen_rect.left(), y),
                      QPointF(screen_rect.right(), y));
   }
+
+  paint_animation(painter, screen_rect);
+}
+
+void
+ConsoleWidget::paint_animation(QPainter& painter, const QRectF& screen_rect)
+{
+  if (!animation_active_) {
+    return;
+  }
+
+  const qint64 elapsed = animation_timer_.elapsed();
+  painter.save();
+  painter.setClipRect(screen_rect);
+
+  if (elapsed < 240) {
+    // CRT power-on: a bright raster opens vertically from the centre line.
+    painter.fillRect(screen_rect, QColor(0x02, 0x07, 0x04));
+    const qreal progress = static_cast<qreal>(elapsed) / 240.0;
+    const qreal h = std::max(1.0, screen_rect.height() * progress * 0.55);
+    const QRectF beam(screen_rect.left(),
+                      screen_rect.center().y() - h / 2.0,
+                      screen_rect.width(),
+                      h);
+    painter.fillRect(beam, QColor(0x7c, 0xff, 0xb2, static_cast<int>(80 + 100 * progress)));
+    painter.setPen(QPen(QColor(0xd8, 0xff, 0xd0, 220), 2));
+    painter.drawLine(QPointF(screen_rect.left(), screen_rect.center().y()),
+                     QPointF(screen_rect.right(), screen_rect.center().y()));
+    painter.restore();
+    return;
+  }
+
+  const qreal fade = elapsed > 2600
+    ? std::clamp(1.0 - (elapsed - 2600) / 400.0, 0.0, 1.0)
+    : 1.0;
+  painter.setOpacity(fade);
+  painter.fillRect(screen_rect, QColor(0x02, 0x07, 0x04));
+
+  QFont title(QStringLiteral("Noto Sans Mono"));
+  title.setStyleHint(QFont::Monospace);
+  title.setBold(true);
+  title.setPointSizeF(std::max(18.0, screen_rect.height() / 18.0));
+  painter.setFont(title);
+  painter.setPen(QColor(0x7c, 0xff, 0xb2));
+  painter.drawText(QRectF(screen_rect.left() + 36,
+                          screen_rect.top() + screen_rect.height() * 0.15,
+                          screen_rect.width() - 72,
+                          56),
+                   Qt::AlignLeft | Qt::AlignVCenter,
+                   QStringLiteral("PLUTO"));
+
+  QFont subtitle(QStringLiteral("Noto Sans Mono"));
+  subtitle.setStyleHint(QFont::Monospace);
+  subtitle.setPointSizeF(std::max(9.0, screen_rect.height() / 55.0));
+  painter.setFont(subtitle);
+  painter.setPen(QColor(0xc8, 0xa8, 0x5a));
+  painter.drawText(QRectF(screen_rect.left() + 38,
+                          screen_rect.top() + screen_rect.height() * 0.24,
+                          screen_rect.width() - 76,
+                          32),
+                   Qt::AlignLeft | Qt::AlignVCenter,
+                   QStringLiteral("PDP-11/20  //  UNIX V2  //  SYSTEM CONSOLE"));
+
+  struct Diagnostic
+  {
+    qint64 at;
+    const char* text;
+    bool accent;
+  };
+  static constexpr Diagnostic diagnostics[] = {
+    { 420, "CORE MEMORY 56K ................ OK", false },
+    { 620, "KA11 PROCESSOR ................. OK", false },
+    { 820, "KW11-L LINE CLOCK .............. OK", false },
+    { 1020, "KL11 CONSOLE ................... OK", false },
+    { 1220, "RF11 FIXED DISK ................ READY", true },
+    { 1420, "KE11-A EAE ..................... OK", false },
+    { 1760, "BOOTING FROM RF11 TRACK 120 ...", true },
+  };
+
+  QFont mono(QStringLiteral("Noto Sans Mono"));
+  mono.setStyleHint(QFont::Monospace);
+  mono.setPointSizeF(std::max(8.0, screen_rect.height() / 48.0));
+  painter.setFont(mono);
+  const QFontMetricsF metrics(mono);
+  qreal y = screen_rect.top() + screen_rect.height() * 0.38;
+  for (const Diagnostic& diagnostic : diagnostics) {
+    if (elapsed < diagnostic.at) {
+      continue;
+    }
+    painter.setPen(diagnostic.accent ? QColor(0xff, 0xc8, 0x6a)
+                                     : QColor(0x7c, 0xff, 0xb2));
+    painter.drawText(QPointF(screen_rect.left() + 42, y),
+                     QString::fromLatin1(diagnostic.text));
+    y += metrics.lineSpacing();
+  }
+
+  const qreal progress = std::clamp((elapsed - 300.0) / 2200.0, 0.0, 1.0);
+  const QRectF bar(screen_rect.left() + 42,
+                   screen_rect.bottom() - 74,
+                   screen_rect.width() - 84,
+                   12);
+  painter.setPen(QPen(QColor(0x2f, 0x4c, 0x35), 1));
+  painter.setBrush(QColor(0x0a, 0x18, 0x0d));
+  painter.drawRect(bar);
+  painter.setPen(Qt::NoPen);
+  painter.setBrush(QColor(0x7c, 0xff, 0xb2));
+  painter.drawRect(QRectF(bar.left() + 2,
+                          bar.top() + 2,
+                          (bar.width() - 4) * progress,
+                          bar.height() - 4));
+
+  painter.setPen(QColor(0x9d, 0xb8, 0x8a));
+  painter.drawText(QPointF(screen_rect.left() + 42, screen_rect.bottom() - 90),
+                   QStringLiteral("%1%  //  PRESS ANY KEY TO SKIP")
+                     .arg(static_cast<int>(progress * 100.0)));
+
+  painter.restore();
 }
 
 void
 ConsoleWidget::keyPressEvent(QKeyEvent* event)
 {
+  if (animation_active_) {
+    skip_animation();
+    event->accept();
+    return;
+  }
+
   if (!input_handler_) {
     QWidget::keyPressEvent(event);
     return;
@@ -204,6 +370,11 @@ void
 ConsoleWidget::mousePressEvent(QMouseEvent* event)
 {
   setFocus(Qt::MouseFocusReason);
+  if (animation_active_) {
+    skip_animation();
+    event->accept();
+    return;
+  }
   QWidget::mousePressEvent(event);
 }
 

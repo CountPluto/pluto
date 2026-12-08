@@ -36,6 +36,16 @@ main(int argc, char* argv[])
     QStringLiteral("Inject text into the guest console (for automation)"),
     QStringLiteral("text"));
   parser.addOption(type_option);
+  const QCommandLineOption no_animation_option(
+    QStringLiteral("no-boot-animation"),
+    QStringLiteral("Skip the CRT startup animation"));
+  parser.addOption(no_animation_option);
+  const QCommandLineOption screenshot_delay_option(
+    QStringLiteral("screenshot-delay"),
+    QStringLiteral("Delay before --screenshot in milliseconds"),
+    QStringLiteral("ms"),
+    QStringLiteral("15000"));
+  parser.addOption(screenshot_delay_option);
   parser.process(app);
 
   const QString path = parser.value(image_option);
@@ -46,7 +56,8 @@ main(int argc, char* argv[])
     return 1;
   }
 
-  Frontend::MainWindow window(path.toStdString());
+  Frontend::MainWindow window(path.toStdString(),
+                              !parser.isSet(no_animation_option));
   window.show();
 
   if (parser.isSet(type_option)) {
@@ -58,7 +69,8 @@ main(int argc, char* argv[])
 
   if (parser.isSet(screenshot_option)) {
     const QString output = parser.value(screenshot_option);
-    QTimer::singleShot(15000, &app, [&window, &app, output] {
+    const int delay = parser.value(screenshot_delay_option).toInt();
+    QTimer::singleShot(delay, &app, [&window, &app, output] {
       if (!window.grab().save(output)) {
         QMessageBox::warning(nullptr,
                              QStringLiteral("PLUTO"),

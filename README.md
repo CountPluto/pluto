@@ -60,6 +60,15 @@ Qt GUI:
   --rf-image .cache/research-unix-v2-beta/s1s2unix_rf.img
 ```
 
+The GUI starts with a skippable CRT boot animation. Useful automation options:
+
+```text
+--no-boot-animation
+--screenshot FILE
+--screenshot-delay MS
+--type TEXT
+```
+
 At `login:` use `root`; the password is `root`.
 
 Octal text image:

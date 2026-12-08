@@ -27,7 +27,9 @@ class ConsoleWidget;
 class MainWindow : public QMainWindow
 {
 public:
-  explicit MainWindow(std::string image_path, QWidget* parent = nullptr);
+  explicit MainWindow(std::string image_path,
+                      bool show_boot_animation = true,
+                      QWidget* parent = nullptr);
   ~MainWindow() override;
   void inject_input(const std::string& text);
   [[nodiscard]] QString console_text() const;
