@@ -121,22 +121,22 @@ backlog.
 
 ## Getting the disk image
 
-The Unix v2 boot image is not checked into this repository. The reference image
-used during development is:
+The Unix v2 boot image is not checked into this repository. The required file is
+`s1s2unix_rf.img`.
 
-```text
-.cache/research-unix-v2-beta/s1s2unix_rf.img
-```
-
-It comes from the Research UNIX V2 Beta image set:
+It comes from the Research UNIX V2 Beta image set. Clone it into the project
+directory and use the image path from that directory:
 
 ```sh
-mkdir -p .cache
 git clone https://github.com/TheBrokenPipe/Research-UNIX-V2-Beta \
-  .cache/research-unix-v2-beta
+  research-unix-v2-beta
 ```
 
-The `.cache/` directory is ignored by git.
+Set the image path for the examples below:
+
+```sh
+export RF_IMAGE=research-unix-v2-beta/s1s2unix_rf.img
+```
 
 ## Run Unix v2
 
@@ -144,7 +144,7 @@ CLI:
 
 ```sh
 ./build/pdp1120 \
-  --rf-image .cache/research-unix-v2-beta/s1s2unix_rf.img \
+  --rf-image "$RF_IMAGE" \
   --boot-rf
 ```
 
@@ -152,7 +152,7 @@ Qt GUI:
 
 ```sh
 ./build/pdp1120-gui \
-  --rf-image .cache/research-unix-v2-beta/s1s2unix_rf.img
+  --rf-image "$RF_IMAGE"
 ```
 
 At `login:` use `root`; the password is `root`.
