@@ -27,7 +27,7 @@ namespace Devices {
 
 // KW11-L line-frequency clock.
 //
-// LKS 177546: bit 7 monitor, bit 6 interrupt enable. Vector 100, BR6.
+// LKS 177546: bit 7 monitor/done, bit 6 interrupt enable. Vector 100, BR6.
 class KW11L
 {
 public:
@@ -46,6 +46,7 @@ public:
   {
     monitor_ = true; // SIMH initializes KW11-L DONE set
     interrupt_enable_ = false;
+    irq_ = false;
     counter_ = 0;
   }
 
@@ -56,17 +57,22 @@ public:
     }
     counter_ = 0;
     monitor_ = true;
+    if (interrupt_enable_) {
+      irq_ = true;
+    }
   }
 
   [[nodiscard]] std::optional<Types::Interrupt> pending_interrupt() const
   {
-    if (monitor_ && interrupt_enable_) {
+    if (irq_) {
       return Types::Interrupt{ interrupt_vector, priority };
     }
     return std::nullopt;
   }
 
-  void acknowledge_interrupt() noexcept { monitor_ = false; }
+  // Acknowledge the interrupt request but leave DONE set. On an 11/20 the
+  // program clears DONE by writing bit 7 as zero.
+  void acknowledge_interrupt() noexcept { irq_ = false; }
 
   [[nodiscard]] std::uint16_t read_word(const std::uint16_t offset) const
   {
@@ -94,7 +100,14 @@ public:
       return;
     }
     interrupt_enable_ = (value & 0x0040) != 0;
-    monitor_ = (value & 0x0080) != 0;
+    if ((value & 0x0080) == 0) {
+      monitor_ = false;
+    }
+    if (!interrupt_enable_) {
+      irq_ = false;
+    } else if (monitor_) {
+      irq_ = true;
+    }
   }
 
   void write_byte(const std::uint16_t offset, const std::uint8_t value)
@@ -105,8 +118,9 @@ public:
 private:
   std::uint32_t period_ = default_period;
   std::uint32_t counter_ = 0;
-  bool monitor_ = false;
+  bool monitor_ = true;
   bool interrupt_enable_ = false;
+  bool irq_ = false;
 };
 
 } // namespace Devices

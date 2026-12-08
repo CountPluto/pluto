@@ -27,9 +27,8 @@ namespace Devices {
 
 // KL11 Teletype Control.
 //
-// Reader/keyboard registers: TKS 177560, TKB 177562.
-// Punch/printer registers:   TPS 177564, TPB 177566.
-// Reader and punch interrupt vectors are 060 and 064, both at BR4.
+// TKS 177560, TKB 177562, TPS 177564, TPB 177566.
+// Reader/punch vectors 060/064, BR4.
 class KL11
 {
 public:
@@ -54,32 +53,54 @@ public:
     rdr_done_ = false;
     rdr_enable_ = false;
     rdr_interrupt_enable_ = false;
+    rdr_irq_ = false;
 
     pun_buffer_ = 0;
     pun_ready_ = true;
     pun_interrupt_enable_ = false;
     maintenance_ = false;
+    output_pending_ = 0;
+    pun_irq_ = false;
   }
 
   void tick()
   {
+    if (output_pending_ != 0 && --output_pending_ == 0) {
+      pun_ready_ = true;
+      if (pun_interrupt_enable_) {
+        pun_irq_ = true;
+      }
+    }
+
     if (input_ != nullptr && !rdr_done_) {
       if (const std::optional<std::uint8_t> byte = input_()) {
         rdr_buffer_ = *byte;
         rdr_done_ = true;
+        if (rdr_interrupt_enable_) {
+          rdr_irq_ = true;
+        }
       }
     }
   }
 
   [[nodiscard]] std::optional<Types::Interrupt> pending_interrupt() const
   {
-    if (rdr_done_ && rdr_interrupt_enable_) {
+    if (rdr_irq_) {
       return Types::Interrupt{ reader_vector, priority };
     }
-    if (pun_ready_ && pun_interrupt_enable_) {
+    if (pun_irq_) {
       return Types::Interrupt{ punch_vector, priority };
     }
     return std::nullopt;
+  }
+
+  void acknowledge_interrupt() noexcept
+  {
+    if (rdr_irq_) {
+      rdr_irq_ = false;
+    } else {
+      pun_irq_ = false;
+    }
   }
 
   [[nodiscard]] std::uint16_t read_word(const std::uint16_t offset) const
@@ -89,6 +110,7 @@ public:
         return reader_status();
       case 2:
         rdr_done_ = false;
+        rdr_irq_ = false;
         return rdr_buffer_;
       case 4:
         return punch_status();
@@ -106,21 +128,33 @@ public:
 
   void write_word(const std::uint16_t offset, const std::uint16_t value)
   {
-    switch (offset) {
+    switch (offset & ~1U) {
       case 0:
         rdr_interrupt_enable_ = (value & 0x0040) != 0;
         rdr_enable_ = (value & 0x0001) != 0;
+        if (!rdr_interrupt_enable_) {
+          rdr_irq_ = false;
+        } else if (rdr_done_) {
+          rdr_irq_ = true;
+        }
         break;
       case 4:
         pun_interrupt_enable_ = (value & 0x0040) != 0;
         maintenance_ = (value & 0x0004) != 0;
+        if (!pun_interrupt_enable_) {
+          pun_irq_ = false;
+        } else if (pun_ready_) {
+          pun_irq_ = true;
+        }
         break;
       case 6:
         pun_buffer_ = static_cast<std::uint8_t>(value & 0xff);
         if (output_ != nullptr) {
           output_(pun_buffer_);
         }
-        pun_ready_ = true;
+        pun_ready_ = false;
+        pun_irq_ = false;
+        output_pending_ = 8;
         break;
       default:
         break;
@@ -142,9 +176,6 @@ private:
     if (rdr_interrupt_enable_) {
       status |= 0x0040;
     }
-    if (rdr_enable_) {
-      status |= 0x0001;
-    }
     return status;
   }
 
@@ -157,9 +188,6 @@ private:
     if (pun_interrupt_enable_) {
       status |= 0x0040;
     }
-    if (maintenance_) {
-      status |= 0x0004;
-    }
     return status;
   }
 
@@ -170,11 +198,14 @@ private:
   mutable bool rdr_done_ = false;
   bool rdr_enable_ = false;
   bool rdr_interrupt_enable_ = false;
+  mutable bool rdr_irq_ = false;
 
   std::uint8_t pun_buffer_ = 0;
   bool pun_ready_ = true;
   bool pun_interrupt_enable_ = false;
   bool maintenance_ = false;
+  std::uint8_t output_pending_ = 0;
+  bool pun_irq_ = false;
 };
 
 } // namespace Devices

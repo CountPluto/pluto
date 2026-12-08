@@ -52,6 +52,11 @@ TEST(kl11_output_writes_character)
   bus.write_byte(0177566, 'A');
 
   t.expect_eq(Backend::last_output, 'A', "output byte");
+  t.expect_eq(bus.read_word(0177564) & 000200, 0, "not ready yet");
+
+  for (int i = 0; i < 8; ++i) {
+    bus.tick();
+  }
   t.expect_eq(bus.read_word(0177564) & 000200, 000200, "TPS READY");
 }
 

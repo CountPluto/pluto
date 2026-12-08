@@ -22,11 +22,14 @@ Boot Unix v2.
   register and `--boot-rf` bootstrap.
 - KW11-L line clock is implemented, including WAIT wake-up.
 - PSW writes at `177776` and CMPB byte compare were added for the RF kernel.
-- KE11A EAE added; it fixed the kernel's bus-error reboot loop. The boot now
-  advances into console/init code but does not yet reach login.
-- CPU debug facilities (stop-at, watchpoints, I/O tracing, scoped dumps) are
-  available for the next debugging pass.
-- Next: continue boot debugging, then the graphical console.
+- KE11A EAE added; it fixed the kernel's bus-error reboot loop.
+- KL11 console interrupts are latched/acknowledgeable with delayed output; the
+  KW11-L DONE and interrupt request are separate.
+- **Unix v2 now boots to `login:`**. Logging in as `root` (password `root`) and
+  running `ls` works.
+- CPU debug facilities (stop-at, watchpoints, I/O tracing, PC history, scoped
+  dumps) are available.
+- Next: graphical console/front-end work.
 
 ## Build
 
@@ -35,7 +38,15 @@ cmake -S . -B build
 cmake --build build
 ```
 
-## Run
+## Run Unix v2
+
+```sh
+./build/pdp1120 \
+  --rf-image .cache/research-unix-v2-beta/s1s2unix_rf.img \
+  --boot-rf
+```
+
+At `login:` use `root`; the password is `root`.
 
 Octal text image:
 

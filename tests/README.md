@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-273 passed, 0 failed, 273 total (663 checks)
+273 passed, 0 failed, 273 total (664 checks)
 ```
 
 All covered instructions, CPU integration tests, Bus and device tests pass. The
