@@ -344,7 +344,7 @@ ConsoleWidget::paint_animation(QPainter& painter, const QRectF& screen_rect)
                           screen_rect.width() - 76,
                           32),
                    Qt::AlignLeft | Qt::AlignVCenter,
-                   QStringLiteral("PDP-11/20  //  UNIX V2  //  SYSTEM CONSOLE"));
+                   QStringLiteral("PDP-11/20  //  SYSTEM CONSOLE  //  RF11 BOOT"));
 
   struct Diagnostic
   {

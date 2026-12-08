@@ -63,6 +63,8 @@ Qt GUI:
 The GUI starts with a skippable CRT boot animation and advanced CRT effects
 (phosphor glow, scanlines, rolling refresh band, vignette, flicker, speckle and
 glass reflection). The **CRT FX** toolbar button toggles the effect layer.
+The identity bar shows `DEC PDP-11/20` and the dynamic RF11 image basename; no
+guest OS is assumed.
 Useful automation options:
 
 ```text

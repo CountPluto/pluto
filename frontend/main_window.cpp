@@ -13,7 +13,10 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QFont>
+#include <QFontMetrics>
 #include <QFormLayout>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QGroupBox>
 #include <QLabel>
 #include <QMessageBox>
@@ -98,7 +101,12 @@ MainWindow::console_text() const
 void
 MainWindow::build_ui()
 {
-  setWindowTitle(QStringLiteral("PLUTO // PDP-11/20"));
+  const QFileInfo image_info(QString::fromStdString(image_path_));
+  const QString image_name =
+    image_info.fileName().isEmpty() ? QStringLiteral("NO IMAGE")
+                                    : image_info.fileName();
+  setWindowTitle(
+    QStringLiteral("PLUTO — DEC PDP-11/20 — %1").arg(image_name));
   resize(1280, 820);
   setStyleSheet(QStringLiteral(
     "QMainWindow { background: #11150f; }"
@@ -117,7 +125,14 @@ MainWindow::build_ui()
     "QToolButton:hover { background: #293323; }"
     "QToolButton:checked { background: #3a4830; border: 1px solid #7cffb2;"
     " color: #b9d18f; }"
-    "QStatusBar { background: #171d14; color: #9aa880; }"));
+    "QStatusBar { background: #171d14; color: #9aa880; }"
+    "#IdentityBar { background: #1a2117; border-bottom: 1px solid #4b5740; }"
+    "#IdentityBrand { color: #b9d18f; font-weight: bold;"
+    " letter-spacing: 1px; }"
+    "#IdentityHardware { color: #e7dca8; }"
+    "#IdentityMedia { color: #9fd8ff; }"
+    "#IdentityLamp { color: #7cffb2; }"
+    "#IdentitySep { color: #4b5740; }"));
 
   console_ = new ConsoleWidget(this);
   console_->set_input_handler([this](const std::uint8_t byte) {
@@ -160,13 +175,56 @@ MainWindow::build_ui()
   side_layout->addWidget(device_box);
   side_layout->addStretch(1);
 
+  auto* identity = new QFrame(this);
+  identity->setObjectName(QStringLiteral("IdentityBar"));
+  auto* identity_layout = new QHBoxLayout(identity);
+  identity_layout->setContentsMargins(14, 5, 14, 5);
+  identity_layout->setSpacing(12);
+
+  auto* brand = new QLabel(QStringLiteral("PLUTO // SYSTEM CONSOLE"), identity);
+  brand->setObjectName(QStringLiteral("IdentityBrand"));
+  auto* hardware = new QLabel(QStringLiteral("DEC PDP-11/20"), identity);
+  hardware->setObjectName(QStringLiteral("IdentityHardware"));
+
+  const QFontMetrics image_metrics(identity->font());
+  const QString elided_image =
+    image_metrics.elidedText(image_name, Qt::ElideMiddle, 250);
+  auto* media = new QLabel(QStringLiteral("RF11 · %1").arg(elided_image), identity);
+  media->setObjectName(QStringLiteral("IdentityMedia"));
+  media->setToolTip(image_info.absoluteFilePath());
+
+  auto* separator = new QFrame(identity);
+  separator->setFrameShape(QFrame::VLine);
+  separator->setObjectName(QStringLiteral("IdentitySep"));
+  auto* separator2 = new QFrame(identity);
+  separator2->setFrameShape(QFrame::VLine);
+  separator2->setObjectName(QStringLiteral("IdentitySep"));
+
+  auto* lamp = new QLabel(QStringLiteral("● READY"), identity);
+  lamp->setObjectName(QStringLiteral("IdentityLamp"));
+
+  identity_layout->addWidget(brand);
+  identity_layout->addWidget(separator);
+  identity_layout->addWidget(hardware);
+  identity_layout->addWidget(separator2);
+  identity_layout->addWidget(media);
+  identity_layout->addStretch(1);
+  identity_layout->addWidget(lamp);
+
   auto* splitter = new QSplitter(Qt::Horizontal, this);
   splitter->addWidget(console_);
   splitter->addWidget(side);
   splitter->setStretchFactor(0, 1);
   splitter->setStretchFactor(1, 0);
   splitter->setSizes({ 930, 320 });
-  setCentralWidget(splitter);
+
+  auto* central = new QWidget(this);
+  auto* central_layout = new QVBoxLayout(central);
+  central_layout->setContentsMargins(0, 0, 0, 0);
+  central_layout->setSpacing(0);
+  central_layout->addWidget(identity);
+  central_layout->addWidget(splitter, 1);
+  setCentralWidget(central);
 
   auto* toolbar = addToolBar(QStringLiteral("Machine"));
   toolbar->setMovable(false);
