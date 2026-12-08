@@ -132,7 +132,12 @@ MainWindow::build_ui()
     "#IdentityHardware { color: #e7dca8; }"
     "#IdentityMedia { color: #9fd8ff; }"
     "#IdentityLamp { color: #7cffb2; }"
-    "#IdentitySep { color: #4b5740; }"));
+    "#IdentitySep { color: #4b5740; }"
+    "#ConsoleScroll { background: #07110c; width: 10px; border: 0; }"
+    "#ConsoleScroll::handle { background: #3d633f; border-radius: 3px;"
+    " min-height: 24px; }"
+    "#ConsoleScroll::add-line, #ConsoleScroll::sub-line { height: 0; }"
+    "#ConsoleScroll::add-page, #ConsoleScroll::sub-page { background: transparent; }"));
 
   console_ = new ConsoleWidget(this);
   console_->set_input_handler([this](const std::uint8_t byte) {

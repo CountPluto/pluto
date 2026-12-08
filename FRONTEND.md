@@ -79,6 +79,9 @@ it remains unit-testable. Add `QOpenGLWidget`/shader effects only if the
 - Login and shell input verified headlessly.
 - Skippable CRT startup animation: power-on beam, PLUTO title, device
   diagnostics, progress bar and fade into the guest console.
+- Console scrollback with a styled vertical scrollbar, mouse-wheel and
+  PageUp/PageDown navigation, Ctrl+Home/Ctrl+End, history offset indicator,
+  and automatic return to live output when typing.
 - Dynamic identity bar above the console: PLUTO, `DEC PDP-11/20`, RF11 image
   basename (full path in tooltip) and a ready lamp. No guest OS label is
   hardcoded; the image is treated as a ROM/disk payload.

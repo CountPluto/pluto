@@ -74,6 +74,14 @@ Useful automation options:
 --type TEXT
 ```
 
+Console history controls:
+
+- mouse wheel: scroll 3 lines
+- PageUp / PageDown: scroll one page
+- Ctrl+Home: oldest history
+- Ctrl+End: return to live output
+- typing returns the view to live output automatically
+
 At `login:` use `root`; the password is `root`.
 
 Octal text image:

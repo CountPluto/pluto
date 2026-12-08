@@ -14,6 +14,9 @@
 class QKeyEvent;
 class QMouseEvent;
 class QPaintEvent;
+class QResizeEvent;
+class QScrollBar;
+class QWheelEvent;
 
 namespace Frontend {
 
@@ -34,6 +37,7 @@ public:
   void set_crt_effects(bool enabled);
   [[nodiscard]] bool crt_effects() const noexcept { return crt_effects_; }
   [[nodiscard]] bool animation_active() const noexcept { return animation_active_; }
+  void scroll_to_live();
   [[nodiscard]] const TerminalScreen& screen() const noexcept { return screen_; }
   [[nodiscard]] QString text() const;
 
@@ -41,6 +45,8 @@ protected:
   void paintEvent(QPaintEvent* event) override;
   void keyPressEvent(QKeyEvent* event) override;
   void mousePressEvent(QMouseEvent* event) override;
+  void wheelEvent(QWheelEvent* event) override;
+  void resizeEvent(QResizeEvent* event) override;
 
 private:
   void paint_animation(QPainter& painter, const QRectF& screen_rect);
@@ -48,6 +54,10 @@ private:
   void draw_glow_text(QPainter& painter,
                       const QPointF& position,
                       const QString& text);
+  void update_scrollbar();
+  void scroll_by(int lines);
+  [[nodiscard]] int maximum_scroll_offset() const noexcept;
+  [[nodiscard]] QRectF screenRect() const;
 
   TerminalScreen screen_;
   std::function<void(std::uint8_t)> input_handler_;
@@ -57,6 +67,9 @@ private:
   bool animation_active_ = false;
   bool animation_enabled_ = true;
   bool crt_effects_ = true;
+  QScrollBar* scrollbar_ = nullptr;
+  int scroll_offset_ = 0;
+  bool updating_scrollbar_ = false;
 };
 
 } // namespace Frontend

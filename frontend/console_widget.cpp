@@ -11,6 +11,9 @@
 #include <QPen>
 #include <QRadialGradient>
 #include <QRandomGenerator>
+#include <QResizeEvent>
+#include <QScrollBar>
+#include <QWheelEvent>
 #include <Qt>
 
 #include <algorithm>
@@ -24,6 +27,20 @@ ConsoleWidget::ConsoleWidget(QWidget* parent) : QWidget(parent)
   setMinimumSize(640, 420);
   setAttribute(Qt::WA_OpaquePaintEvent);
   effects_timer_.start();
+
+  scrollbar_ = new QScrollBar(Qt::Vertical, this);
+  scrollbar_->setObjectName(QStringLiteral("ConsoleScroll"));
+  scrollbar_->setSingleStep(1);
+  scrollbar_->setPageStep(TerminalScreen::rows);
+  scrollbar_->setVisible(false);
+  connect(scrollbar_, &QScrollBar::valueChanged, this, [this](const int value) {
+    if (updating_scrollbar_) {
+      return;
+    }
+    scroll_offset_ = scrollbar_->maximum() - value;
+    update();
+  });
+
   start_animation();
 }
 
@@ -76,6 +93,7 @@ ConsoleWidget::tick_animation()
 {
   if (animation_active_ && animation_timer_.elapsed() >= 3000) {
     animation_active_ = false;
+    update_scrollbar();
   }
   if (animation_active_ || crt_effects_) {
     update();
@@ -85,14 +103,28 @@ ConsoleWidget::tick_animation()
 void
 ConsoleWidget::feed(const std::uint8_t byte)
 {
+  const int old_history = static_cast<int>(screen_.scrollback().size());
   screen_.feed(byte);
+  const int new_history = static_cast<int>(screen_.scrollback().size());
+  if (scroll_offset_ > 0) {
+    scroll_offset_ += new_history - old_history;
+  } else {
+    scroll_offset_ = 0;
+  }
   dirty_ = true;
 }
 
 void
 ConsoleWidget::feed(const std::string_view text)
 {
+  const int old_history = static_cast<int>(screen_.scrollback().size());
   screen_.feed(text);
+  const int new_history = static_cast<int>(screen_.scrollback().size());
+  if (scroll_offset_ > 0) {
+    scroll_offset_ += new_history - old_history;
+  } else {
+    scroll_offset_ = 0;
+  }
   dirty_ = true;
 }
 
@@ -100,8 +132,63 @@ void
 ConsoleWidget::clear()
 {
   screen_.clear();
+  scroll_offset_ = 0;
   dirty_ = true;
+  update_scrollbar();
   update();
+}
+
+void
+ConsoleWidget::scroll_to_live()
+{
+  if (scroll_offset_ == 0) {
+    return;
+  }
+  scroll_offset_ = 0;
+  update_scrollbar();
+  update();
+}
+
+void
+ConsoleWidget::scroll_by(const int lines)
+{
+  const int max_offset = maximum_scroll_offset();
+  const int next = std::clamp(scroll_offset_ + lines, 0, max_offset);
+  if (next == scroll_offset_) {
+    return;
+  }
+  scroll_offset_ = next;
+  update_scrollbar();
+  update();
+}
+
+int
+ConsoleWidget::maximum_scroll_offset() const noexcept
+{
+  return static_cast<int>(screen_.scrollback().size());
+}
+
+void
+ConsoleWidget::update_scrollbar()
+{
+  if (scrollbar_ == nullptr) {
+    return;
+  }
+  const int max_offset = maximum_scroll_offset();
+  scroll_offset_ = std::clamp(scroll_offset_, 0, max_offset);
+  updating_scrollbar_ = true;
+  scrollbar_->setPageStep(TerminalScreen::rows);
+  scrollbar_->setRange(0, max_offset);
+  scrollbar_->setValue(max_offset - scroll_offset_);
+  updating_scrollbar_ = false;
+  scrollbar_->setVisible(max_offset > 0 && !animation_active_);
+}
+
+QRectF
+ConsoleWidget::screenRect() const
+{
+  const QRectF outer = rect().adjusted(10, 10, -10, -10);
+  return outer.adjusted(22, 22, -22, -22);
 }
 
 QString
@@ -122,6 +209,7 @@ ConsoleWidget::refresh()
     dirty_ = false;
     update();
   }
+  update_scrollbar();
 }
 
 void
@@ -135,7 +223,7 @@ ConsoleWidget::paintEvent(QPaintEvent*)
   painter.setPen(QPen(QColor(0x2c, 0x3b, 0x30), 2));
   painter.drawRoundedRect(outer, 18, 18);
 
-  const QRectF screen_rect = outer.adjusted(22, 22, -22, -22);
+  const QRectF screen_rect = screenRect();
   painter.setBrush(QColor(0x04, 0x0a, 0x06));
   painter.setPen(QPen(QColor(0x18, 0x26, 0x1c), 1));
   painter.drawRoundedRect(screen_rect, 11, 11);
@@ -168,10 +256,24 @@ ConsoleWidget::paintEvent(QPaintEvent*)
 
   painter.setClipRect(screen_rect);
 
+  const auto& history = screen_.scrollback();
   const auto& lines = screen_.lines();
+  const int total_lines = static_cast<int>(history.size()) + TerminalScreen::rows;
+  const int first_visible = std::max(0, total_lines - TerminalScreen::rows -
+                                          scroll_offset_);
   for (int row = 0; row < TerminalScreen::rows; ++row) {
+    const int index = first_visible + row;
+    const std::string* source = nullptr;
+    if (index < static_cast<int>(history.size())) {
+      source = &history[static_cast<std::size_t>(index)];
+    } else if (index - static_cast<int>(history.size()) < TerminalScreen::rows) {
+      source = &lines[static_cast<std::size_t>(index - history.size())];
+    }
+    if (source == nullptr) {
+      continue;
+    }
     const QString line =
-      QString::fromStdString(lines[row]).left(TerminalScreen::columns);
+      QString::fromStdString(*source).left(TerminalScreen::columns);
     if (line.trimmed().isEmpty()) {
       continue;
     }
@@ -179,15 +281,22 @@ ConsoleWidget::paintEvent(QPaintEvent*)
     draw_glow_text(painter, QPointF(origin_x, y), line);
   }
 
-  const int cursor_row = std::clamp(screen_.cursor_row(), 0, TerminalScreen::rows - 1);
-  const int cursor_col = std::clamp(screen_.cursor_column(), 0, TerminalScreen::columns - 1);
-  const QRectF cursor(origin_x + cursor_col * char_width,
-                      origin_y + cursor_row * char_height,
-                      char_width,
-                      char_height);
-  painter.setPen(Qt::NoPen);
-  painter.setBrush(QColor(0x7c, 0xff, 0xb2, 170));
-  painter.drawRect(cursor);
+  if (scroll_offset_ == 0) {
+    const int cursor_row = std::clamp(screen_.cursor_row(), 0, TerminalScreen::rows - 1);
+    const int cursor_col = std::clamp(screen_.cursor_column(), 0, TerminalScreen::columns - 1);
+    const QRectF cursor(origin_x + cursor_col * char_width,
+                        origin_y + cursor_row * char_height,
+                        char_width,
+                        char_height);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(0x7c, 0xff, 0xb2, 170));
+    painter.drawRect(cursor);
+  } else {
+    painter.setPen(QColor(0xc8, 0xa8, 0x5a, 190));
+    painter.setFont(QFont(QStringLiteral("Noto Sans Mono"), 9));
+    painter.drawText(QPointF(screen_rect.left() + 8, screen_rect.top() + 16),
+                     QStringLiteral("HISTORY +%1").arg(scroll_offset_));
+  }
 
   paint_animation(painter, screen_rect);
   paint_crt_effects(painter, screen_rect);
@@ -411,6 +520,32 @@ ConsoleWidget::keyPressEvent(QKeyEvent* event)
     return;
   }
 
+  if (event->key() == Qt::Key_PageUp) {
+    scroll_by(TerminalScreen::rows - 1);
+    event->accept();
+    return;
+  }
+  if (event->key() == Qt::Key_PageDown) {
+    scroll_by(-(TerminalScreen::rows - 1));
+    event->accept();
+    return;
+  }
+  if (event->key() == Qt::Key_Home && (event->modifiers() & Qt::ControlModifier)) {
+    scroll_offset_ = maximum_scroll_offset();
+    update_scrollbar();
+    update();
+    event->accept();
+    return;
+  }
+  if (event->key() == Qt::Key_End && (event->modifiers() & Qt::ControlModifier)) {
+    scroll_to_live();
+    event->accept();
+    return;
+  }
+  if (scroll_offset_ != 0) {
+    scroll_to_live();
+  }
+
   if (!input_handler_) {
     QWidget::keyPressEvent(event);
     return;
@@ -479,6 +614,35 @@ ConsoleWidget::mousePressEvent(QMouseEvent* event)
     return;
   }
   QWidget::mousePressEvent(event);
+}
+
+void
+ConsoleWidget::wheelEvent(QWheelEvent* event)
+{
+  if (animation_active_) {
+    skip_animation();
+  } else if (event->angleDelta().y() > 0) {
+    scroll_by(3);
+  } else if (event->angleDelta().y() < 0) {
+    scroll_by(-3);
+  }
+  event->accept();
+}
+
+void
+ConsoleWidget::resizeEvent(QResizeEvent* event)
+{
+  QWidget::resizeEvent(event);
+  if (scrollbar_ == nullptr) {
+    return;
+  }
+  const QRectF screen_rect = screenRect();
+  scrollbar_->setGeometry(static_cast<int>(screen_rect.right()) - 14,
+                          static_cast<int>(screen_rect.top()) + 8,
+                          12,
+                          static_cast<int>(screen_rect.height()) - 16);
+  scrollbar_->raise();
+  update_scrollbar();
 }
 
 } // namespace Frontend
