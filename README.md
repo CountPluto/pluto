@@ -38,6 +38,11 @@ cmake -S . -B build
 cmake --build build
 ```
 
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for completed work, milestones and the remaining
+backlog.
+
 ## Run Unix v2
 
 ```sh
