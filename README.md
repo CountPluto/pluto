@@ -16,7 +16,9 @@ Boot Unix v2.
   restores state.
 - Phase 1c is complete: PSW priority/T, interrupt delivery, `WAIT` wake-up,
   `RESET`, and stack-overflow redirect.
-- Concrete devices and disk boot are next.
+- Phase 2 terminal backend is complete: KL11 console with host terminal I/O and
+  reader/punch interrupts. The graphical console remains.
+- RK11/RK05 disk and Unix boot are next.
 
 ## Build
 

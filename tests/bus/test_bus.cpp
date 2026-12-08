@@ -47,6 +47,13 @@ struct TestDevice
     word = 0;
     byte = 0;
   }
+
+  void tick() {}
+
+  [[nodiscard]] std::optional<Types::Interrupt> pending_interrupt() const
+  {
+    return std::nullopt;
+  }
 };
 
 } // namespace

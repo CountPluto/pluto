@@ -14,6 +14,7 @@ GNU Affero General Public License for more details.
 You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
+#include "devices/kl11.hpp"
 #include "ka11.hpp"
 #include "loader.hpp"
 
@@ -21,9 +22,33 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <optional>
+#include <poll.h>
 #include <string>
+#include <unistd.h>
 
 namespace {
+
+std::optional<std::uint8_t>
+terminal_input()
+{
+  pollfd descriptor{ STDIN_FILENO, POLLIN, 0 };
+  if (poll(&descriptor, 1, 0) <= 0 || (descriptor.revents & POLLIN) == 0) {
+    return std::nullopt;
+  }
+  std::uint8_t byte = 0;
+  if (read(STDIN_FILENO, &byte, 1) != 1) {
+    return std::nullopt;
+  }
+  return byte;
+}
+
+void
+terminal_output(std::uint8_t byte)
+{
+  std::fputc(byte, stdout);
+  std::fflush(stdout);
+}
 
 void
 usage(const char* program)
@@ -200,6 +225,7 @@ main(int argc, char** argv)
   }
 
   cpu.registers[Types::program_counter] = pc_set ? pc : load_address;
+  cpu.unibus.device<Devices::KL11>().attach(terminal_input, terminal_output);
 
   std::uint64_t executed = 0;
   while (!cpu.halted && !cpu.waiting && !cpu.faulted &&

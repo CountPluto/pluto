@@ -18,6 +18,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef ICE_PDP_TYPES_H
 #define ICE_PDP_TYPES_H
 
+#include "devices/kl11.hpp"
+#include "interrupt.hpp"
+
 #include <array>
 #include <concepts>
 #include <cstdint>
@@ -45,12 +48,6 @@ enum Registers
 using RegistersT = std::array<uint16_t, 9>;
 using RamT = std::array<uint8_t, 56 * 1024>;
 
-struct Interrupt
-{
-  std::uint16_t vector;
-  std::uint8_t priority;
-};
-
 // Fixed peripherals are composed into a Bus with a compile-time tuple. There
 // is deliberately no runtime device interface: each device is a concrete type
 // and dispatch is resolved by the compiler.
@@ -67,6 +64,9 @@ concept DeviceConcept = requires(Device device,
   { device.write_byte(offset, static_cast<std::uint8_t>(value)) } ->
     std::same_as<void>;
   { device.reset() } -> std::same_as<void>;
+  { device.tick() } -> std::same_as<void>;
+  { const_device.pending_interrupt() } ->
+    std::same_as<std::optional<Types::Interrupt>>;
 };
 
 template<DeviceConcept... Devices>
@@ -99,10 +99,38 @@ public:
 
   [[nodiscard]] std::optional<Interrupt> pending_interrupt() const noexcept
   {
-    return pending_interrupt_;
+    std::optional<Interrupt> pending = pending_interrupt_;
+    const auto merge = [&pending](const auto& device) {
+      const std::optional<Interrupt> device_interrupt =
+        device.pending_interrupt();
+      if (device_interrupt &&
+          (!pending || device_interrupt->priority > pending->priority)) {
+        pending = device_interrupt;
+      }
+    };
+    std::apply([&merge](const auto&... device) { (merge(device), ...); },
+               devices_);
+    return pending;
+  }
+
+  void tick()
+  {
+    std::apply([](auto&... device) { (device.tick(), ...); }, devices_);
   }
 
   void clear_interrupt() noexcept { pending_interrupt_.reset(); }
+
+  template<class Device>
+  [[nodiscard]] Device& device() noexcept
+  {
+    return std::get<Device>(devices_);
+  }
+
+  template<class Device>
+  [[nodiscard]] const Device& device() const noexcept
+  {
+    return std::get<Device>(devices_);
+  }
 
   [[nodiscard]] RamT& ram() noexcept { return ram_; }
   [[nodiscard]] const RamT& ram() const noexcept { return ram_; }
@@ -268,8 +296,8 @@ private:
   mutable bool bus_error_ = false;
 };
 
-// Production bus. Devices are added to this alias as they are implemented.
-using Bus = BasicBus<>;
+// Production bus. The fixed device tuple is the complete attached device set.
+using Bus = BasicBus<Devices::KL11>;
 using MemoryT = Bus;
 
 } // namespace Types

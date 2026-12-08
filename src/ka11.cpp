@@ -78,6 +78,8 @@ pdp11::step()
     return false;
   }
 
+  unibus.tick();
+
   if (accept_interrupt()) {
     return true;
   }

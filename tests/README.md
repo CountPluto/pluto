@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-248 passed, 0 failed, 248 total (593 checks)
+255 passed, 0 failed, 255 total (611 checks)
 ```
 
 All covered instructions, CPU integration tests and Bus tests pass. The
@@ -89,6 +89,8 @@ tests/
 │   └── test_cpu.cpp
 ├── bus/
 │   └── test_bus.cpp
+├── devices/
+│   └── test_kl11.cpp
 └── instructions/
     ├── single_operand/
     │   ├── general/              CLR, COM, INC, DEC, NEG, TST
@@ -178,6 +180,8 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `cpu_reset_instruction_clears_interrupts` | RESET device state |
 | `cpu_stack_overflow_redirects_trap` | stack-overflow vector |
 | `cpu_step_limit` | run() step limit |
+| `cpu_console_input` | CPU read from KL11 TKB |
+| `cpu_console_output` | CPU write to KL11 TPB |
 | `cpu_octal_loader` | octal loader integration |
 
 ### Bus (Phase 1a)
@@ -192,6 +196,16 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `bus_last_ram_word_is_readable` | RAM boundary |
 | `bus_interrupt_keeps_highest_priority` | interrupt priority queue |
 | `bus_reset_devices_preserves_ram_and_clears_interrupts` | device reset semantics |
+
+### Devices (Phase 2)
+
+| Test | Covers |
+| --- | --- |
+| `kl11_reset_status` | TKS/TPS reset values |
+| `kl11_output_writes_character` | TPB output and READY |
+| `kl11_input_sets_done_and_read_clears_it` | input DONE/TKB behavior |
+| `kl11_reader_interrupt` | reader vector 060 and BR4 |
+| `kl11_punch_interrupt` | punch vector 064 and BR4 |
 
 ## Condition-code reference
 

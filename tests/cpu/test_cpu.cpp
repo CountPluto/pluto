@@ -10,6 +10,7 @@
 #include "utilities.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <sstream>
 
 using namespace test;
@@ -325,6 +326,58 @@ TEST(cpu_stack_overflow_redirects_trap)
   t.expect_eq(cpu.registers[Types::stack_pointer], 0376, "trap SP");
   t.expect_eq(cpu.unibus.read_word(0376), 01002, "pushed PC");
   t.expect_eq(cpu.unibus.read_word(0400), 0, "pushed PSW");
+}
+
+namespace {
+struct ConsoleBackend
+{
+  static inline std::uint8_t last_output = 0;
+  static inline std::optional<std::uint8_t> next_input;
+  static std::optional<std::uint8_t> read()
+  {
+    const std::optional<std::uint8_t> byte = next_input;
+    next_input.reset();
+    return byte;
+  }
+  static void write(std::uint8_t byte) { last_output = byte; }
+};
+} // namespace
+
+TEST(cpu_console_output)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 012737); // MOV #0101,@#177566
+  put(cpu, 01002, 000101);
+  put(cpu, 01004, 0177566);
+  put(cpu, 01006, 000000); // HALT
+  cpu.registers[Types::program_counter] = 01000;
+  ConsoleBackend::next_input.reset();
+  cpu.unibus.device<Devices::KL11>().attach(ConsoleBackend::read,
+                                            ConsoleBackend::write);
+
+  cpu.run(10);
+
+  t.expect_eq(ConsoleBackend::last_output, 'A', "console output");
+  t.expect_true(cpu.halted, "halted");
+}
+
+TEST(cpu_console_input)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 013700); // MOV @#177562,R0
+  put(cpu, 01002, 0177562);
+  put(cpu, 01004, 000000); // HALT
+  cpu.registers[Types::program_counter] = 01000;
+  ConsoleBackend::next_input = 'K';
+  cpu.unibus.device<Devices::KL11>().attach(ConsoleBackend::read,
+                                            ConsoleBackend::write);
+
+  cpu.run(10);
+
+  t.expect_eq(cpu.registers[0], 'K', "console input");
+  t.expect_true(cpu.halted, "halted");
 }
 
 TEST(cpu_step_limit)
