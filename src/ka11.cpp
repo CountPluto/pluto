@@ -31,6 +31,105 @@ pdp11::reset()
   halted = false;
   waiting = false;
   faulted = false;
+  stopped = false;
+}
+
+void
+pdp11::stop_at(const std::uint16_t address)
+{
+  stop_pc = address;
+  stopped = false;
+}
+
+void
+pdp11::add_watch(const std::uint16_t address, const bool word)
+{
+  if (watch_count_ >= max_watches || address >= unibus.size()) {
+    return;
+  }
+  watches_[watch_count_++] = Watch{ address, word, 0 };
+}
+
+void
+pdp11::watch_byte(const std::uint16_t address)
+{
+  add_watch(address, false);
+}
+
+void
+pdp11::watch_word(const std::uint16_t address)
+{
+  add_watch(address, true);
+}
+
+void
+pdp11::set_trace_io(const bool enabled)
+{
+  if (enabled) {
+    unibus.set_access_logger(this, &pdp11::io_access_callback);
+  } else {
+    unibus.clear_access_logger();
+  }
+}
+
+void
+pdp11::set_debug_stream(std::FILE* stream) noexcept
+{
+  debug_stream_ = stream != nullptr ? stream : stderr;
+}
+
+void
+pdp11::snapshot_watches()
+{
+  for (std::size_t i = 0; i < watch_count_; ++i) {
+    Watch& watch = watches_[i];
+    watch.before = watch.word ? unibus.read_word(watch.address)
+                              : unibus.read_byte(watch.address);
+  }
+}
+
+void
+pdp11::report_watch_changes()
+{
+  for (std::size_t i = 0; i < watch_count_; ++i) {
+    const Watch& watch = watches_[i];
+    const std::uint16_t after = watch.word ? unibus.read_word(watch.address)
+                                           : unibus.read_byte(watch.address);
+    if (after == watch.before) {
+      continue;
+    }
+    std::fprintf(debug_stream_,
+                 "WATCH %c %06o: %06o -> %06o  PC=%06o R0=%06o R1=%06o "
+                 "R2=%06o PSW=%06o\n",
+                 watch.word ? 'W' : 'B',
+                 watch.address,
+                 watch.before,
+                 after,
+                 registers[program_counter],
+                 registers[0],
+                 registers[1],
+                 registers[2],
+                 registers[status]);
+  }
+}
+
+void
+pdp11::io_access_callback(void* context,
+                          const Types::BusAccessEvent& event)
+{
+  const auto* cpu = static_cast<const pdp11*>(context);
+  std::fprintf(cpu->debug_stream_,
+               "IO %c %06o %s %06o  PC=%06o R0=%06o R1=%06o R2=%06o "
+               "PSW=%06o\n",
+               event.byte ? 'B' : 'W',
+               event.address,
+               event.write ? "<-" : "->",
+               event.value,
+               cpu->registers[program_counter],
+               cpu->registers[0],
+               cpu->registers[1],
+               cpu->registers[2],
+               cpu->registers[status]);
 }
 
 bool
@@ -75,41 +174,52 @@ pdp11::accept_interrupt()
 bool
 pdp11::step()
 {
-  if (halted || faulted) {
+  if (halted || faulted || stopped) {
     return false;
   }
+
+  if (stop_pc && registers[program_counter] == *stop_pc) {
+    stopped = true;
+    return false;
+  }
+
+  snapshot_watches();
+  const auto finish = [this](const bool result) {
+    report_watch_changes();
+    return result;
+  };
 
   unibus.tick();
 
   if (accept_interrupt()) {
-    return true;
+    return finish(true);
   }
   if (halted || faulted) {
-    return false;
+    return finish(false);
   }
   if (waiting) {
-    return false;
+    return finish(false);
   }
 
   const std::uint16_t word = unibus.read_word(registers[program_counter]);
   if (unibus.bus_error()) {
     unibus.clear_bus_error();
-    return trap(trap_vector);
+    return finish(trap(trap_vector));
   }
   registers[program_counter] += 2;
 
   const bool executed = execute(word);
   if (unibus.bus_error()) {
     unibus.clear_bus_error();
-    return trap(trap_vector);
+    return finish(trap(trap_vector));
   }
 
   if (executed && !halted && !waiting && !faulted &&
       (registers[status] & 0b1'0000) != 0) {
-    return trap(trace_vector);
+    return finish(trap(trace_vector));
   }
 
-  return executed;
+  return finish(executed);
 }
 
 std::uint64_t
@@ -117,7 +227,7 @@ pdp11::run(std::uint64_t max_steps)
 {
   std::uint64_t executed = 0;
 
-  while (!halted && !faulted && executed < max_steps) {
+  while (!halted && !faulted && !stopped && executed < max_steps) {
     if (!step()) {
       break;
     }

@@ -20,7 +20,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "types.hpp"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <optional>
 
 // KA11 CPU architecture.
 //
@@ -37,6 +41,15 @@ struct pdp11
   bool halted = false;
   bool waiting = false;
   bool faulted = false;
+  bool stopped = false;
+
+  std::optional<std::uint16_t> stop_pc;
+
+  void stop_at(std::uint16_t address);
+  void watch_byte(std::uint16_t address);
+  void watch_word(std::uint16_t address);
+  void set_trace_io(bool enabled);
+  void set_debug_stream(std::FILE* stream) noexcept;
 
   static constexpr std::uint16_t trap_vector = 000004;
   static constexpr std::uint16_t reserved_vector = 000010;
@@ -47,6 +60,24 @@ struct pdp11
   std::uint64_t run(std::uint64_t max_steps);
 
 private:
+  struct Watch
+  {
+    std::uint16_t address;
+    bool word;
+    std::uint16_t before;
+  };
+
+  static constexpr std::size_t max_watches = 16;
+  std::array<Watch, max_watches> watches_{};
+  std::size_t watch_count_ = 0;
+  std::FILE* debug_stream_ = stderr;
+
+  void snapshot_watches();
+  void report_watch_changes();
+  void add_watch(std::uint16_t address, bool word);
+  static void io_access_callback(void* context,
+                                 const Types::BusAccessEvent& event);
+
   bool execute(std::uint16_t instruction_word);
   bool accept_interrupt();
   bool trap(std::uint16_t vector);

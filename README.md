@@ -25,6 +25,8 @@ Boot Unix v2.
 - The warm UNIX kernel now matches SIMH through the clock handler after
   interrupt-ack fixes, but still stalls in a later software delay/memory-init
   loop; no login prompt yet.
+- CPU debug facilities (stop-at, watchpoints, I/O tracing, scoped dumps) are
+  available for the next debugging pass.
 - Next: continue boot debugging, then the graphical console.
 
 ## Build
@@ -51,12 +53,20 @@ Raw binary image:
 Options:
 
 ```text
---load ADDR    load address (octal, default 01000)
---pc ADDR      initial PC (octal, default: load address)
---steps N      maximum instructions (default 1000000)
---trace        print each instruction before executing it
---dump         dump final registers and memory
---help         show usage
+--load ADDR       load address (octal, default 01000)
+--pc ADDR         initial PC (octal, default: load address)
+--steps N         maximum instructions (default 1000000)
+--rf-image FILE   attach an RF11/RS11 disk image
+--boot-rf         bootstrap from the RF image
+--trace           print each instruction before executing it
+--trace-io        log I/O reads/writes with CPU state
+--stop-at ADDR    stop before the instruction at ADDR
+--watch ADDR      report byte changes at ADDR
+--watch-word ADDR report word changes at ADDR
+--dump            dump final registers and memory
+--dump-at ADDR    dump from ADDR
+--dump-words N    number of words to dump (default 16)
+--help            show usage
 ```
 
 Octal text format:

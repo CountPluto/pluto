@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-266 passed, 0 failed, 266 total (640 checks)
+268 passed, 0 failed, 268 total (647 checks)
 ```
 
 All covered instructions, CPU integration tests, Bus and device tests pass. The
@@ -183,6 +183,8 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `cpu_console_input` | CPU read from KL11 TKB |
 | `cpu_console_output` | CPU write to KL11 TPB |
 | `cpu_psw_memory_mapping` | PSW at 177776 |
+| `cpu_stop_at_pc` | stop-before-PC debug point |
+| `cpu_watch_run_stops_at_debug_point` | watchpoint + stop interaction |
 | `cpu_octal_loader` | octal loader integration |
 
 ### Bus (Phase 1a)
@@ -241,7 +243,7 @@ Branch conditions follow the handbook pages 69-88.
 
 ## Test findings
 
-All 266 tests pass. The main issues found and fixed while building this suite
+All 268 tests pass. The main issues found and fixed while building this suite
 were:
 
 - register writes falling through into memory location 0;

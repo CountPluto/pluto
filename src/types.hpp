@@ -52,6 +52,16 @@ enum Registers
 using RegistersT = std::array<uint16_t, 9>;
 using RamT = std::array<uint8_t, 56 * 1024>;
 
+struct BusAccessEvent
+{
+  std::uint16_t address;
+  std::uint16_t value;
+  bool write;
+  bool byte;
+};
+
+using BusAccessLogger = void (*)(void*, const BusAccessEvent&);
+
 // Fixed peripherals are composed into a Bus with a compile-time tuple. There
 // is deliberately no runtime device interface: each device is a concrete type
 // and dispatch is resolved by the compiler.
@@ -160,6 +170,29 @@ public:
   [[nodiscard]] bool bus_error() const noexcept { return bus_error_; }
   void clear_bus_error() const noexcept { bus_error_ = false; }
 
+  void set_access_logger(void* context, const BusAccessLogger logger) noexcept
+  {
+    access_context_ = context;
+    access_logger_ = logger;
+  }
+
+  void clear_access_logger() noexcept
+  {
+    access_context_ = nullptr;
+    access_logger_ = nullptr;
+  }
+
+  void log_access(std::uint16_t address,
+                  std::uint16_t value,
+                  bool write,
+                  bool byte) const
+  {
+    if (access_logger_ != nullptr && address >= io_base) {
+      access_logger_(access_context_,
+                     BusAccessEvent{ address, value, write, byte });
+    }
+  }
+
   [[nodiscard]] std::uint16_t read_word(const std::uint16_t address) const
   {
     if (address == 0177776) {
@@ -189,6 +222,7 @@ public:
       if (!hit) {
         bus_error_ = true;
       }
+      log_access(address, value, false, false);
       return value;
     }
 
@@ -227,6 +261,7 @@ public:
       if (!hit) {
         bus_error_ = true;
       }
+      log_access(address, value, true, false);
       return;
     }
 
@@ -257,6 +292,7 @@ public:
       if (!hit) {
         bus_error_ = true;
       }
+      log_access(address, value, false, true);
       return value;
     }
 
@@ -290,6 +326,7 @@ public:
       if (!hit) {
         bus_error_ = true;
       }
+      log_access(address, value, true, true);
       return;
     }
 
@@ -376,6 +413,8 @@ private:
   std::optional<Interrupt> pending_interrupt_{};
   std::uint16_t* psw_ = nullptr;
   std::uint16_t psw_storage_ = 0;
+  void* access_context_ = nullptr;
+  BusAccessLogger access_logger_ = nullptr;
   mutable bool bus_error_ = false;
 };
 

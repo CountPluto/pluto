@@ -62,7 +62,13 @@ usage(const char* program)
     "  --rf-image F   attach an RF11/RS11 raw disk image\n"
     "  --boot-rf      bootstrap from the RF image (track 120 -> 054000)\n"
     "  --trace        print each instruction before executing it\n"
-    "  --dump         dump final registers and memory\n"
+    "  --trace-io     log I/O reads/writes with CPU state\n"
+    "  --stop-at ADDR stop before executing the instruction at ADDR\n"
+    "  --watch ADDR   watch one byte at ADDR for changes\n"
+    "  --watch-word A watch one word at ADDR for changes\n"
+    "  --dump         dump final registers and 16 words from --load\n"
+    "  --dump-at ADDR dump from ADDR instead of --load\n"
+    "  --dump-words N number of words to dump (default 16)\n"
     "  --help         show this message\n",
     program);
 }
@@ -106,7 +112,7 @@ print_trace(const pdp11& cpu)
 }
 
 void
-print_dump(const pdp11& cpu, std::uint16_t load_address)
+print_dump(const pdp11& cpu, std::uint16_t address, std::uint16_t words)
 {
   const auto& r = cpu.registers;
   std::printf("R0=%06o R1=%06o R2=%06o R3=%06o R4=%06o R5=%06o "
@@ -124,14 +130,14 @@ print_dump(const pdp11& cpu, std::uint16_t load_address)
   std::printf("\n");
 
   const std::size_t ram_size = cpu.unibus.ram().size();
-  if (load_address + 0x20 < ram_size) {
-    for (std::uint16_t address = load_address;
-         address < load_address + 0x20;
-         address += 2) {
-      std::printf("%06o: %06o\n",
-                  address,
-                  cpu.unibus.read_word(address));
+  for (std::uint16_t i = 0; i < words; ++i) {
+    const std::size_t offset = static_cast<std::size_t>(address) + i * 2U;
+    if (offset + 1 >= ram_size) {
+      break;
     }
+    std::printf("%06o: %06o\n",
+                static_cast<std::uint16_t>(address + i * 2U),
+                cpu.unibus.read_word(static_cast<std::uint16_t>(address + i * 2U)));
   }
 }
 
@@ -145,8 +151,16 @@ main(int argc, char** argv)
   bool pc_set = false;
   std::uint64_t max_steps = 1000000;
   bool trace = false;
+  bool trace_io = false;
   bool dump = false;
   bool boot_rf = false;
+  bool stop_set = false;
+  bool dump_at_set = false;
+  std::uint16_t stop_pc = 0;
+  std::uint16_t dump_address = 0;
+  std::uint16_t dump_words = 16;
+  std::vector<std::uint16_t> watch_bytes;
+  std::vector<std::uint16_t> watch_words;
   const char* binary_path = nullptr;
   const char* octal_path = nullptr;
   const char* rf_image_path = nullptr;
@@ -163,6 +177,59 @@ main(int argc, char** argv)
     }
     if (arg == "--dump") {
       dump = true;
+      continue;
+    }
+    if (arg == "--trace-io") {
+      trace_io = true;
+      continue;
+    }
+    if (arg == "--stop-at" && i + 1 < argc) {
+      if (!parse_octal_arg(argv[++i], stop_pc)) {
+        std::fprintf(stderr, "invalid --stop-at address\n");
+        return 1;
+      }
+      stop_set = true;
+      continue;
+    }
+    if (arg == "--watch" && i + 1 < argc) {
+      std::uint16_t address = 0;
+      if (!parse_octal_arg(argv[++i], address)) {
+        std::fprintf(stderr, "invalid --watch address\n");
+        return 1;
+      }
+      watch_bytes.push_back(address);
+      continue;
+    }
+    if (arg == "--watch-word" && i + 1 < argc) {
+      std::uint16_t address = 0;
+      if (!parse_octal_arg(argv[++i], address)) {
+        std::fprintf(stderr, "invalid --watch-word address\n");
+        return 1;
+      }
+      watch_words.push_back(address);
+      continue;
+    }
+    if (arg == "--dump-at" && i + 1 < argc) {
+      if (!parse_octal_arg(argv[++i], dump_address)) {
+        std::fprintf(stderr, "invalid --dump-at address\n");
+        return 1;
+      }
+      dump_at_set = true;
+      dump = true;
+      continue;
+    }
+    if (arg == "--dump-words" && i + 1 < argc) {
+      try {
+        const unsigned long count = std::stoul(argv[++i], nullptr, 0);
+        if (count > 0xffffUL) {
+          throw std::out_of_range("dump words");
+        }
+        dump_words = static_cast<std::uint16_t>(count);
+        dump = true;
+      } catch (...) {
+        std::fprintf(stderr, "invalid --dump-words value\n");
+        return 1;
+      }
       continue;
     }
     if (arg == "--boot-rf") {
@@ -227,6 +294,16 @@ main(int argc, char** argv)
 
   pdp11 cpu;
   cpu.reset();
+  if (stop_set) {
+    cpu.stop_at(stop_pc);
+  }
+  for (const std::uint16_t address : watch_bytes) {
+    cpu.watch_byte(address);
+  }
+  for (const std::uint16_t address : watch_words) {
+    cpu.watch_word(address);
+  }
+  cpu.set_trace_io(trace_io);
 
   std::vector<std::uint8_t> rf_image;
   if (rf_image_path != nullptr) {
@@ -283,7 +360,8 @@ main(int argc, char** argv)
   cpu.unibus.device<Devices::KL11>().attach(terminal_input, terminal_output);
 
   std::uint64_t executed = 0;
-  while (!cpu.halted && !cpu.faulted && executed < max_steps) {
+  while (!cpu.halted && !cpu.faulted && !cpu.stopped &&
+         executed < max_steps) {
     if (trace) {
       print_trace(cpu);
     }
@@ -298,7 +376,15 @@ main(int argc, char** argv)
   }
 
   if (dump) {
-    print_dump(cpu, load_address);
+    print_dump(cpu,
+               dump_at_set ? dump_address : load_address,
+               dump_words);
+  }
+
+  if (cpu.stopped) {
+    std::fprintf(stderr, "stopped at PC=%06o\n",
+                 cpu.registers[Types::program_counter]);
+    return 0;
   }
 
   if (cpu.faulted) {
