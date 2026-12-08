@@ -15,20 +15,53 @@ The feel should be “1960s mission-control hardware running a 1970s Unix”, no
 generic dark terminal. The console is the hero; the side panels are precise,
 readable instrumentation.
 
-## Recommended stack
+## Stack decision
 
-- **SDL2** for window, input and clipboard.
-  - Already installed: SDL2 2.32.74.
-- **OpenGL** for fast console texture rendering and optional CRT shader.
-  - Already available.
-- **Dear ImGui** for the instrumentation/sidebar and debug widgets.
-  - Not installed; vendor the MIT-licensed source under `third_party/imgui`.
-  - Use the SDL2 + OpenGL3 backends.
-- **CMake option** `PLUTO_BUILD_GUI` (default on when SDL2/OpenGL are found).
+### Recommended: Qt 6 Widgets
+
+- Qt 6.12.1 `Widgets`, `Gui`, `Core` and `OpenGLWidgets` are already installed.
+- `QMainWindow`, `QDockWidget`, `QTabWidget` and layouts map directly onto the
+  console-plus-instrumentation layout.
+- A custom `ConsoleWidget` uses `QPainter` for the text grid, scrollback,
+  selection, CRT overlays and bezel. `QOpenGLWidget` is optional for a shader.
+- Qt handles high-DPI scaling, clipboard, keyboard focus, menus, settings and
+  accessibility better than a custom immediate-mode UI.
+- `QtTest` plus `QT_QPA_PLATFORM=offscreen` gives us testable UI and screenshots.
+- No new dependency installation is required.
+- License: Qt Widgets/OpenGLWidgets are LGPLv3; the project is AGPLv3. Dynamic
+  linking and the normal relink/notice obligations are compatible.
+
+### Alternative: SDL2 + Dear ImGui
+
+- SDL2 2.32.74 and OpenGL are installed.
+- Dear ImGui is not installed; it would need to be vendored under
+  `third_party/imgui`.
+- ImGui is faster to write for dense debug panels and gives complete control
+  over CRT shaders.
+- More custom work for menus, settings, clipboard, IME, accessibility and
+  native widgets. UI tests are also harder.
+
+### Practical recommendation
+
+Use **Qt 6 Widgets** for the application shell and debug panels, with a custom
+`QPainter` console widget. Keep the terminal-screen model independent of Qt so
+it remains unit-testable. Add `QOpenGLWidget`/shader effects only if the
+`QPainter` CRT treatment is not sufficient.
+
+| Criterion | Qt 6 Widgets | SDL2 + ImGui |
+|---|---|---|
+| Already installed | Yes | SDL2 yes; ImGui no |
+| Native widgets/menus/accessibility | Strong | Weak |
+| High-DPI/IME/clipboard | Built in | Manual |
+| Debug panel development speed | Medium | Fast |
+| Retro custom painting | Strong via QPainter | Strong via ImGui draw lists |
+| CRT shader | QOpenGLWidget | Native OpenGL |
+| UI testing | QtTest/offscreen | Difficult |
+| Dependency/runtime weight | Heavier Qt runtime | Lighter |
+| Licensing | LGPLv3/Qt modules | MIT ImGui + zlib SDL2 |
+
+- **CMake option** `PLUTO_BUILD_GUI` (default on when Qt 6 is found).
 - Keep the CLI `pdp1120` unchanged; add `pdp1120-gui`.
-
-Alternative if vendoring ImGui is not desired: custom immediate-mode panels on
-SDL2/OpenGL. More work, less leverage; not recommended for the first version.
 
 ## Screen layout
 
@@ -122,15 +155,16 @@ At smaller window sizes the right column collapses to a compact register strip.
 src/                      existing CPU/Bus/devices
 frontend/
   main.cpp                window + main loop
-  app.hpp/.cpp            orchestration, frame budget
+  main_window.hpp/.cpp    QMainWindow, menus, docks, status bar
   session.hpp/.cpp        machine lifecycle, boot, run state
   terminal_screen.hpp     grid, control chars, scrollback
+  console_widget.hpp/.cpp QPainter console, selection, CRT overlay
   console_backend.hpp     KL11 input/output adapter
   debug_snapshot.hpp      immutable per-frame state
   ui/theme.hpp            colors, fonts, metrics
-  ui/console_view.cpp
-  ui/sidebar.cpp
-  ui/trace_panel.cpp
+  ui/cpu_panel.cpp        registers/PSW/interrupts
+  ui/device_panel.cpp     KL11/KW11/RF11/KE11/SWITCH
+  ui/trace_panel.cpp      I/O trace and events
   ui/crt_overlay.cpp
   input/keymap.cpp
 ```
@@ -151,9 +185,11 @@ frontend/
 
 ### Threading
 
-**MVP:** run the CPU on the UI thread in short time-budgeted batches.
+**MVP:** run the CPU on the Qt GUI thread in short time-budgeted batches.
 
-- Each frame: pump SDL/ImGui events, execute CPU for ~4–8 ms, render.
+- Each tick: let Qt process events, execute CPU for ~4–8 ms, update the console
+  and repaint.
+- Drive it from a `QTimer` at 0–1 ms rather than a manual event loop.
 - No locks, no races; debug snapshots are immediate.
 - Input latency is at most one frame.
 - This is enough for Unix V2 on current hardware.
@@ -163,7 +199,8 @@ If profiling later shows input/render stutter:
 - move CPU to a worker thread;
 - machine owns its own state;
 - UI receives double-buffered snapshots;
-- commands and console input go through a small lock-free/Mutex queue.
+- commands and console input go through Qt queued signals or a small
+  Mutex-protected queue.
 
 Do not start with a threaded design; it adds risk without proving a need.
 
@@ -172,18 +209,18 @@ Do not start with a threaded design; it adds risk without proving a need.
 ### F0 — frontend foundation
 
 - Write this plan.
-- Confirm dependency approval: vendor ImGui; use system SDL2/OpenGL.
+- Confirm the Qt 6 dependency choice.
 - Refactor CMake into `pdp11_core`, `pdp1120`, `pdp1120-gui`.
 - Extract shared boot/session code from the CLI.
 - No visual output yet.
 
 ### F1 — console MVP
 
-- SDL2 window with retro bezel.
+- Qt `QMainWindow` with a retro bezel and console.
 - `TerminalScreen` model with tests for CR/LF/BS/TAB/wrap/scrolling.
-- KL11 console adapter: guest output to screen, SDL text input to guest.
+- KL11 console adapter: guest output to screen, Qt key events to guest.
 - Boot the RF image and log in from inside the window.
-- Run/Pause/Step/Reset controls.
+- Run/Pause/Step/Reset controls in a toolbar and menu.
 
 ### F2 — debug sidebar
 
@@ -208,7 +245,7 @@ Do not start with a threaded design; it adds risk without proving a need.
 
 ### F5 — hardening
 
-- Headless screenshot/UI smoke test (`SDL_VIDEODRIVER=dummy`).
+- Headless screenshot/UI smoke test (`QT_QPA_PLATFORM=offscreen`).
 - Automated boot-to-login smoke test.
 - CI build with GUI enabled and disabled.
 - Documentation and packaging notes.
@@ -219,8 +256,8 @@ Do not start with a threaded design; it adds risk without proving a need.
   debug snapshot conversion.
 - **Session:** boot image headlessly, run until `login:`, inject `root`, verify
   `# ` prompt; reuse the pty/userland harness.
-- **UI smoke:** create window with dummy SDL video driver, render a few frames,
-  verify no crash.
+- **UI smoke:** create window with the Qt offscreen platform, render a few
+  frames, verify no crash and capture a QImage.
 - **Golden screenshots:** optional; only after styling stabilizes.
 - Existing 273-test suite must stay green.
 
@@ -229,7 +266,9 @@ Do not start with a threaded design; it adds risk without proving a need.
 | Risk | Mitigation |
 |---|---|
 | GUI scope creep | F0/F1 console only; debug panels staged |
-| Dependency availability | SDL2/OpenGL present; vendor ImGui source, pin commit |
+| Dependency availability | Qt 6 Widgets/OpenGLWidgets already installed |
+| Qt runtime weight | Keep GUI as a separate optional target |
+| Qt LGPL obligations | dynamic linking; ship notices/relink rights |
 | UI thread stutter | time-budgeted batches; worker thread only if needed |
 | Keyboard/terminal mismatch | test Enter/BS/echo against real image; guest owns echo |
 | Retro effects hurt readability | defaults subtle; all effects toggleable |
@@ -237,7 +276,7 @@ Do not start with a threaded design; it adds risk without proving a need.
 
 ## Open decisions
 
-1. Approve **SDL2 + OpenGL + vendored Dear ImGui**.
+1. Confirm **Qt 6 Widgets + QPainter console** instead of SDL2 + ImGui.
 2. Bundle a font (suggest IBM Plex Mono or a public-domain terminal font).
 3. Default theme: green phosphor vs amber.
 4. Console size: 80×24 vs 80×30.
@@ -246,9 +285,9 @@ Do not start with a threaded design; it adds risk without proving a need.
 
 ## Immediate next step
 
-After dependency approval:
+After Qt approval:
 
-1. add `third_party/imgui`;
-2. refactor CMake into a core library;
-3. implement `TerminalScreen` with tests;
-4. create the first SDL2 window and boot to `login:` inside it.
+1. refactor CMake into a core library and add a Qt 6 GUI target;
+2. implement `TerminalScreen` with tests;
+3. create the first `QMainWindow` and boot to `login:` inside its console;
+4. add the CPU/device sidebar.
