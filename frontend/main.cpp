@@ -40,6 +40,10 @@ main(int argc, char* argv[])
     QStringLiteral("no-boot-animation"),
     QStringLiteral("Skip the CRT startup animation"));
   parser.addOption(no_animation_option);
+  const QCommandLineOption no_smooth_option(
+    QStringLiteral("no-smooth"),
+    QStringLiteral("Start with smooth full-speed mode disabled"));
+  parser.addOption(no_smooth_option);
   const QCommandLineOption screenshot_delay_option(
     QStringLiteral("screenshot-delay"),
     QStringLiteral("Delay before --screenshot in milliseconds"),
@@ -58,6 +62,9 @@ main(int argc, char* argv[])
 
   Frontend::MainWindow window(path.toStdString(),
                               !parser.isSet(no_animation_option));
+  if (parser.isSet(no_smooth_option)) {
+    window.set_smooth_enabled(false);
+  }
   window.show();
 
   if (parser.isSet(type_option)) {

@@ -16,6 +16,7 @@
 #include <string>
 #include <thread>
 
+class QAction;
 class QLabel;
 class QPushButton;
 class QTimer;
@@ -32,6 +33,7 @@ public:
                       QWidget* parent = nullptr);
   ~MainWindow() override;
   void inject_input(const std::string& text);
+  void set_smooth_enabled(bool enabled);
   [[nodiscard]] QString console_text() const;
 
 private:
@@ -73,6 +75,7 @@ private:
   QLabel* status_label_ = nullptr;
   QLabel* devices_label_ = nullptr;
   QPushButton* run_button_ = nullptr;
+  QAction* smooth_action_ = nullptr;
 };
 
 } // namespace Frontend

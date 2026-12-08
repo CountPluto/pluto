@@ -121,10 +121,15 @@ MainWindow::build_ui()
     "QPushButton:hover { background: #3a4830; }"
     "QToolBar { background: #171d14; border: 0; spacing: 4px; }"
     "QToolButton { background: transparent; color: #d8d2b0;"
-    " padding: 4px 9px; border: 1px solid transparent; border-radius: 4px; }"
-    "QToolButton:hover { background: #293323; }"
+    " padding: 4px 9px; border: 1px solid transparent; border-radius: 4px;"
+    " outline: none; }"
+    "QToolButton:hover { background: #222a1e; border-color: #4b5740; }"
+    "QToolButton:focus { background: transparent; border-color: transparent;"
+    " outline: none; }"
     "QToolButton:checked { background: #3a4830; border: 1px solid #7cffb2;"
     " color: #b9d18f; }"
+    "QToolButton:checked:hover, QToolButton:checked:focus {"
+    " background: #3a4830; border: 1px solid #7cffb2; color: #b9d18f; }"
     "QStatusBar { background: #171d14; color: #9aa880; }"
     "#IdentityBar { background: #1a2117; border-bottom: 1px solid #4b5740; }"
     "#IdentityBrand { color: #b9d18f; font-weight: bold;"
@@ -237,19 +242,25 @@ MainWindow::build_ui()
   auto* step_action = toolbar->addAction(QStringLiteral("Step"));
   auto* reset_action = toolbar->addAction(QStringLiteral("Reset + Boot"));
   toolbar->addSeparator();
-  auto* crt_action = toolbar->addAction(QStringLiteral("CRT FX"));
+  auto* crt_action = toolbar->addAction(QStringLiteral("CRT FX ON"));
   crt_action->setCheckable(true);
   crt_action->setChecked(true);
-  connect(crt_action, &QAction::toggled, this, [this](const bool enabled) {
+  crt_action->setToolTip(QStringLiteral("Toggle CRT post-processing"));
+  connect(crt_action, &QAction::toggled, this, [this, crt_action](const bool enabled) {
     console_->set_crt_effects(enabled);
+    crt_action->setText(enabled ? QStringLiteral("CRT FX ON")
+                                : QStringLiteral("CRT FX OFF"));
   });
-  auto* smooth_action = toolbar->addAction(QStringLiteral("Smooth"));
+  smooth_action_ = toolbar->addAction(QStringLiteral("Smooth ON"));
+  auto* smooth_action = smooth_action_;
   smooth_action->setCheckable(true);
   smooth_action->setChecked(true);
   smooth_action->setToolTip(
-    QStringLiteral("Run at full speed with larger CPU slices"));
-  connect(smooth_action, &QAction::toggled, this, [this](const bool enabled) {
+    QStringLiteral("Full speed: larger CPU slices; OFF: throttled idle"));
+  connect(smooth_action, &QAction::toggled, this, [this, smooth_action](const bool enabled) {
     set_smooth(enabled);
+    smooth_action->setText(enabled ? QStringLiteral("Smooth ON")
+                                   : QStringLiteral("Smooth OFF"));
   });
   connect(run_action, &QAction::triggered, this, [this] {
     set_running(!running_.load());
@@ -321,6 +332,17 @@ void
 MainWindow::set_smooth(const bool smooth)
 {
   smooth_.store(smooth);
+}
+
+void
+MainWindow::set_smooth_enabled(const bool enabled)
+{
+  set_smooth(enabled);
+  if (smooth_action_ != nullptr) {
+    smooth_action_->setChecked(enabled);
+    smooth_action_->setText(enabled ? QStringLiteral("Smooth ON")
+                                    : QStringLiteral("Smooth OFF"));
+  }
 }
 
 void

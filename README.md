@@ -69,6 +69,7 @@ Useful automation options:
 
 ```text
 --no-boot-animation
+--no-smooth
 --screenshot FILE
 --screenshot-delay MS
 --type TEXT
@@ -76,9 +77,10 @@ Useful automation options:
 
 GUI full-speed mode:
 
-- The **Smooth** toolbar toggle is enabled by default and gives the CPU larger
-  full-speed execution slices.
-- Disabling it falls back to smaller slices with idle throttling.
+- The **Smooth ON/OFF** toolbar toggle is enabled by default and gives the CPU
+  larger full-speed execution slices.
+- Turning it off falls back to smaller slices with idle throttling.
+- `--no-smooth` starts the GUI in throttled mode.
 
 Console history controls:
 
