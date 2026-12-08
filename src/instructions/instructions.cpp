@@ -208,6 +208,22 @@ Instructions::extract(const uint16_t word)
   return instruction;
 }
 
+bool
+Instructions::enter_trap(Types::MemoryT& memory,
+                         Types::RegistersT& registers,
+                         std::uint16_t vector)
+{
+  registers[Types::stack_pointer] -= 2;
+  write_word(memory, registers[Types::stack_pointer], registers[Types::status]);
+  registers[Types::stack_pointer] -= 2;
+  write_word(memory,
+             registers[Types::stack_pointer],
+             registers[Types::program_counter]);
+  registers[Types::program_counter] = read_word(memory, vector);
+  registers[Types::status] = read_word(memory, vector + 2);
+  return !memory.bus_error();
+}
+
 uint16_t
 Instructions::get_operand_address(const Types::MemoryT& memory,
                                   Types::RegistersT& registers,

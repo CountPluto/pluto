@@ -34,6 +34,17 @@ pdp11::reset()
 }
 
 bool
+pdp11::trap(const std::uint16_t vector)
+{
+  const bool entered = Instructions::enter_trap(unibus, registers, vector);
+  if (!entered || unibus.bus_error()) {
+    unibus.clear_bus_error();
+    return fault();
+  }
+  return true;
+}
+
+bool
 pdp11::fault()
 {
   faulted = true;
@@ -51,14 +62,14 @@ pdp11::step()
   const std::uint16_t word = unibus.read_word(registers[program_counter]);
   if (unibus.bus_error()) {
     unibus.clear_bus_error();
-    return fault();
+    return trap(trap_vector);
   }
   registers[program_counter] += 2;
 
   const bool executed = execute(word);
   if (unibus.bus_error()) {
     unibus.clear_bus_error();
-    return fault();
+    return trap(trap_vector);
   }
   return executed;
 }
@@ -109,7 +120,7 @@ pdp11::execute(std::uint16_t word)
     case 000005: // RESET
       return true;
     case 000006: // RTT is not part of the PDP-11/20 instruction set
-      return fault();
+      return trap(reserved_vector);
     default:
       break;
   }
@@ -242,7 +253,7 @@ pdp11::execute(std::uint16_t word)
         Instructions::secc(unibus, registers, instruction);
         return true;
       default:
-        return fault();
+        return trap(trap_vector);
     }
   }
 
@@ -275,7 +286,7 @@ pdp11::execute(std::uint16_t word)
         return true;
       default:
         // Includes CMPB (012), which is not part of this ISA subset.
-        return fault();
+        return trap(trap_vector);
     }
   }
 
@@ -320,6 +331,6 @@ pdp11::execute(std::uint16_t word)
       Instructions::asl(unibus, registers, instruction);
       return true;
     default:
-      return fault();
+      return trap(trap_vector);
   }
 }

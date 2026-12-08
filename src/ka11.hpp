@@ -36,12 +36,16 @@ struct pdp11
   bool waiting = false;
   bool faulted = false;
 
+  static constexpr std::uint16_t trap_vector = 000004;
+  static constexpr std::uint16_t reserved_vector = 000010;
+
   void reset();
   bool step();
   std::uint64_t run(std::uint64_t max_steps);
 
 private:
   bool execute(std::uint16_t instruction_word);
+  bool trap(std::uint16_t vector);
   bool fault();
 };
 

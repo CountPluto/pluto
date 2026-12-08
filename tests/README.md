@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-238 passed, 0 failed, 238 total (541 checks)
+240 passed, 0 failed, 240 total (560 checks)
 ```
 
 All covered instructions, CPU integration tests and Bus tests pass. The
@@ -157,7 +157,7 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | CLC/SEC, CLV/SEV, CLZ/SEZ, CLN/SEN | 107-108 | 8 | 8 |
 | CLVC, CCC, SCC | 107-108 | 3 | 3 |
 
-### CPU integration (Phase 0)
+### CPU integration (Phase 0–1b)
 
 | Test | Covers |
 | --- | --- |
@@ -167,9 +167,11 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `cpu_jsr_and_rts` | JSR/RTS through the CPU |
 | `cpu_condition_code_dispatch` | condition-code decode |
 | `cpu_wait_stops_run` | WAIT state |
-| `cpu_illegal_instruction_faults` | illegal instruction fault |
+| `cpu_illegal_instruction_traps_and_rti` | illegal-instruction trap, stack frame, RTI |
+| `cpu_bus_error_traps` | bus/odd-address trap |
+| `cpu_reserved_instruction_traps` | reserved-instruction vector 010 |
+| `cpu_trap_failure_faults` | trap stack/vector failure |
 | `cpu_step_limit` | run() step limit |
-| `cpu_bus_error_faults` | Bus error converted to CPU fault |
 | `cpu_octal_loader` | octal loader integration |
 
 ### Bus (Phase 1a)

@@ -24,12 +24,7 @@ using namespace Types;
 void
 Instructions::emt(Types::MemoryT& memory,
                   Types::RegistersT& registers,
-                  Instruction instruction)
+                  Instruction)
 {
-  registers[stack_pointer] -= 2;
-  write_word(memory, registers[stack_pointer], registers[status]);
-  registers[stack_pointer] -= 2;
-  write_word(memory, registers[stack_pointer], registers[program_counter]);
-  registers[program_counter] = read_word(memory, 030);
-  registers[status] = read_word(memory, 032);
+  (void)enter_trap(memory, registers, 0030);
 }

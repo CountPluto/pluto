@@ -124,24 +124,83 @@ TEST(cpu_wait_stops_run)
   t.expect_eq(cpu.registers[Types::program_counter], 01002, "PC");
 }
 
-TEST(cpu_bus_error_faults)
+TEST(cpu_illegal_instruction_traps_and_rti)
 {
   pdp11 cpu;
   cpu.reset();
+  put(cpu, 000004, 03000); // illegal-instruction trap vector
+  put(cpu, 000006, 000017); // vector PSW
+  put(cpu, 01000, 070000); // EIS group, illegal on the 11/20
+  put(cpu, 01002, 000000); // HALT after RTI
+  put(cpu, 03000, 000002); // RTI handler
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::stack_pointer] = 02000;
+  cpu.registers[Types::status] = 000001; // old C
+
+  cpu.step(); // illegal instruction -> vector 4
+
+  t.expect_true(!cpu.faulted, "not faulted");
+  t.expect_eq(cpu.registers[Types::program_counter], 03000, "handler PC");
+  t.expect_eq(cpu.registers[Types::stack_pointer], 01774, "trap SP");
+  t.expect_eq(cpu.unibus.read_word(01774), 01002, "pushed PC");
+  t.expect_eq(cpu.unibus.read_word(01776), 000001, "pushed PSW");
+  t.expect_eq(cpu.registers[Types::status], 000017, "vector PSW");
+
+  cpu.step(); // RTI
+
+  t.expect_eq(cpu.registers[Types::program_counter], 01002, "restored PC");
+  t.expect_eq(cpu.registers[Types::stack_pointer], 02000, "restored SP");
+  t.expect_eq(cpu.registers[Types::status], 000001, "restored PSW");
+}
+
+TEST(cpu_bus_error_traps)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 000004, 03000);
+  put(cpu, 000006, 000017);
   cpu.registers[Types::program_counter] = 0157777; // odd address
+  cpu.registers[Types::stack_pointer] = 02000;
+  cpu.registers[Types::status] = 000002;
 
   cpu.step();
 
-  t.expect_true(cpu.faulted, "faulted");
-  t.expect_true(cpu.halted, "halted");
+  t.expect_true(!cpu.faulted, "not faulted");
+  t.expect_eq(cpu.registers[Types::program_counter], 03000, "handler PC");
+  t.expect_eq(cpu.registers[Types::stack_pointer], 01774, "trap SP");
+  t.expect_eq(cpu.unibus.read_word(01774), 0157777, "pushed PC");
+  t.expect_eq(cpu.unibus.read_word(01776), 000002, "pushed PSW");
+  t.expect_eq(cpu.registers[Types::status], 000017, "vector PSW");
 }
 
-TEST(cpu_illegal_instruction_faults)
+TEST(cpu_reserved_instruction_traps)
 {
   pdp11 cpu;
   cpu.reset();
-  put(cpu, 01000, 070000); // EIS group, illegal on the 11/20
+  put(cpu, 000010, 03000); // reserved-instruction vector
+  put(cpu, 000012, 000017);
+  put(cpu, 01000, 000006); // RTT, not part of the 11/20
   cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::stack_pointer] = 02000;
+  cpu.registers[Types::status] = 000004;
+
+  cpu.step();
+
+  t.expect_true(!cpu.faulted, "not faulted");
+  t.expect_eq(cpu.registers[Types::program_counter], 03000, "handler PC");
+  t.expect_eq(cpu.registers[Types::stack_pointer], 01774, "trap SP");
+  t.expect_eq(cpu.unibus.read_word(01774), 01002, "pushed PC");
+  t.expect_eq(cpu.unibus.read_word(01776), 000004, "pushed PSW");
+  t.expect_eq(cpu.registers[Types::status], 000017, "vector PSW");
+}
+
+TEST(cpu_trap_failure_faults)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 070000);
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::stack_pointer] = 0; // trap push hits unmapped I/O
 
   cpu.step();
 

@@ -24,12 +24,7 @@ using namespace Types;
 void
 Instructions::trap(Types::MemoryT& memory,
                    Types::RegistersT& registers,
-                   Instruction instruction)
+                   Instruction)
 {
-  registers[stack_pointer] -= 2;
-  write_word(memory, registers[stack_pointer], registers[status]);
-  registers[stack_pointer] -= 2;
-  write_word(memory, registers[stack_pointer], registers[program_counter]);
-  registers[program_counter] = read_word(memory, 034);
-  registers[status] = read_word(memory, 036);
+  (void)enter_trap(memory, registers, 0034);
 }

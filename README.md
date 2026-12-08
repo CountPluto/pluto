@@ -12,7 +12,9 @@ Boot Unix v2.
 - Phase 0 is complete: production CPU shell, RAM Bus, loader and CLI.
 - Phase 1a is complete: fixed compile-time peripheral dispatch, I/O page and
   bus-error detection. No virtual device interface is used.
-- Traps/interrupts, concrete devices and disk boot are next.
+- Phase 1b is complete: illegal/bus errors trap through vectors and RTI
+  restores state.
+- Interrupts/PSW priority, `WAIT` wake-up and concrete devices are next.
 
 ## Build
 

@@ -341,6 +341,11 @@ jsr(Types::MemoryT& memory,
     Instruction instruction);
 
 // TRAP Instructions
+[[nodiscard]] bool
+enter_trap(Types::MemoryT& memory,
+           Types::RegistersT& registers,
+           std::uint16_t vector);
+
 void
 emt(Types::MemoryT& memory,
     Types::RegistersT& registers,
