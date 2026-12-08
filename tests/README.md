@@ -41,10 +41,10 @@ expected values.
 ## Current result
 
 ```text
-231 passed, 0 failed, 231 total (526 checks)
+238 passed, 0 failed, 238 total (541 checks)
 ```
 
-All covered instructions and the Phase 0 CPU integration tests pass. The
+All covered instructions, CPU integration tests and Bus tests pass. The
 findings and fixes from the test-driven work are consolidated in
 [`llm/README.md`](../llm/README.md).
 
@@ -87,6 +87,8 @@ tests/
 │   └── test_operand.cpp
 ├── cpu/
 │   └── test_cpu.cpp
+├── bus/
+│   └── test_bus.cpp
 └── instructions/
     ├── single_operand/
     │   ├── general/              CLR, COM, INC, DEC, NEG, TST
@@ -103,8 +105,8 @@ tests/
         └── test_condition_codes.cpp  CLC/SEC ... CCC/SCC
 ```
 
-`tests/CMakeLists.txt` compiles the instruction sources plus `types.cpp`,
-`ka11.cpp` and `loader.cpp`. It excludes `src/main.cpp`, `wait.cpp`, `halt.cpp`
+`tests/CMakeLists.txt` compiles the instruction sources plus `ka11.cpp` and
+`loader.cpp`; `types.hpp` is header-only. It excludes `src/main.cpp`, `wait.cpp`, `halt.cpp`
 and `reset.cpp`.
 
 ## Coverage
@@ -167,7 +169,19 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `cpu_wait_stops_run` | WAIT state |
 | `cpu_illegal_instruction_faults` | illegal instruction fault |
 | `cpu_step_limit` | run() step limit |
+| `cpu_bus_error_faults` | Bus error converted to CPU fault |
 | `cpu_octal_loader` | octal loader integration |
+
+### Bus (Phase 1a)
+
+| Test | Covers |
+| --- | --- |
+| `bus_dispatches_word_access_to_device` | compile-time device tuple, word access |
+| `bus_dispatches_byte_access_to_device` | byte access |
+| `bus_reset_resets_devices` | device reset |
+| `bus_unmapped_io_sets_error` | unmapped I/O bus error |
+| `bus_odd_word_access_sets_error` | odd-address error |
+| `bus_last_ram_word_is_readable` | RAM boundary |
 
 ## Condition-code reference
 

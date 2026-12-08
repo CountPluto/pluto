@@ -301,7 +301,7 @@ public:
   reset(Flags flags = {})
   {
     registers.fill(0);
-    memory.fill(0);
+    memory.reset();
     registers[Types::status] = encode(flags);
   }
 

@@ -19,7 +19,7 @@ namespace {
 void
 put(pdp11& cpu, std::uint16_t address, std::uint16_t value)
 {
-  write_word(cpu.unibus.ram(), address, value);
+  write_word(cpu.unibus, address, value);
 }
 
 } // namespace
@@ -122,6 +122,18 @@ TEST(cpu_wait_stops_run)
   t.expect_eq(executed, 0, "executed");
   t.expect_true(cpu.waiting, "waiting");
   t.expect_eq(cpu.registers[Types::program_counter], 01002, "PC");
+}
+
+TEST(cpu_bus_error_faults)
+{
+  pdp11 cpu;
+  cpu.reset();
+  cpu.registers[Types::program_counter] = 0157777; // odd address
+
+  cpu.step();
+
+  t.expect_true(cpu.faulted, "faulted");
+  t.expect_true(cpu.halted, "halted");
 }
 
 TEST(cpu_illegal_instruction_faults)

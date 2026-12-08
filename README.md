@@ -10,7 +10,9 @@ Boot Unix v2.
 
 - All implemented PDP-11/20 instruction semantics are covered by the test suite.
 - Phase 0 is complete: production CPU shell, RAM Bus, loader and CLI.
-- Devices, traps/interrupts, the I/O page and disk boot are next.
+- Phase 1a is complete: fixed compile-time peripheral dispatch, I/O page and
+  bus-error detection. No virtual device interface is used.
+- Traps/interrupts, concrete devices and disk boot are next.
 
 ## Build
 

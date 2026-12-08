@@ -24,11 +24,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 // KA11 CPU architecture.
 //
-// Phase 0 deliberately keeps the instruction layer on the RAM side of the
-// bus. The Bus owns the memory image; the CPU fetches through the Bus and
-// instruction functions receive the RAM array. Phase 1 will move the
-// instruction layer onto the Bus so device registers in the I/O page can
-// intercept reads and writes.
+// The Bus owns RAM and the fixed set of compile-time peripherals. The CPU
+// fetches and executes through the Bus, so I/O-page device registers intercept
+// reads and writes without a runtime device interface.
 struct pdp11
 {
   Types::RegistersT registers{};

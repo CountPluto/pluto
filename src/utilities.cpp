@@ -20,26 +20,23 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 uint16_t
 read_word(const Types::MemoryT& memory, const uint16_t address)
 {
-  // add trap check here for unaligned odd accesses.
-  // low bytes are stored at even address  and  high bytes are at odd
-  return memory[address] | (memory[address + 1] << 8);
+  return memory.read_word(address);
 }
 
 void
 write_word(Types::MemoryT& memory, const uint16_t address, const uint16_t value)
 {
-  memory[address] = value & 0xff;
-  memory[address + 1] = (value >> 8) & 0xff;
+  memory.write_word(address, value);
 }
 
 uint8_t
 read_byte(const Types::MemoryT& memory, const uint16_t address)
 {
-  return memory[address];
+  return memory.read_byte(address);
 }
 
 void
 write_byte(Types::MemoryT& memory, const uint16_t address, const uint8_t value)
 {
-  memory[address] = value;
+  memory.write_byte(address, value);
 }

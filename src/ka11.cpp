@@ -49,9 +49,18 @@ pdp11::step()
   }
 
   const std::uint16_t word = unibus.read_word(registers[program_counter]);
+  if (unibus.bus_error()) {
+    unibus.clear_bus_error();
+    return fault();
+  }
   registers[program_counter] += 2;
 
-  return execute(word);
+  const bool executed = execute(word);
+  if (unibus.bus_error()) {
+    unibus.clear_bus_error();
+    return fault();
+  }
+  return executed;
 }
 
 std::uint64_t
@@ -84,17 +93,17 @@ pdp11::execute(std::uint16_t word)
       return false;
     case 000002: { // RTI
       const Instructions::Instruction instruction = Instructions::extract(word);
-      Instructions::rti(unibus.ram(), registers, instruction);
+      Instructions::rti(unibus, registers, instruction);
       return true;
     }
     case 000003: { // BPT
       const Instructions::Instruction instruction = Instructions::extract(word);
-      Instructions::trap_3(unibus.ram(), registers, instruction);
+      Instructions::trap_3(unibus, registers, instruction);
       return true;
     }
     case 000004: { // IOT
       const Instructions::Instruction instruction = Instructions::extract(word);
-      Instructions::iot(unibus.ram(), registers, instruction);
+      Instructions::iot(unibus, registers, instruction);
       return true;
     }
     case 000005: // RESET
@@ -108,14 +117,14 @@ pdp11::execute(std::uint16_t word)
   // EMT: 104000-104377
   if ((word & 0xFF00) == 0x8800) {
     const Instructions::Instruction instruction = Instructions::extract(word);
-    Instructions::emt(unibus.ram(), registers, instruction);
+    Instructions::emt(unibus, registers, instruction);
     return true;
   }
 
   // TRAP: 104400-104777
   if ((word & 0xFF00) == 0x8900) {
     const Instructions::Instruction instruction = Instructions::extract(word);
-    Instructions::trap(unibus.ram(), registers, instruction);
+    Instructions::trap(unibus, registers, instruction);
     return true;
   }
 
@@ -126,49 +135,49 @@ pdp11::execute(std::uint16_t word)
   // normal single/double dispatch.
   switch (word >> 8) {
     case 0x01:
-      Instructions::br(unibus.ram(), registers, instruction);
+      Instructions::br(unibus, registers, instruction);
       return true;
     case 0x02:
-      Instructions::bne(unibus.ram(), registers, instruction);
+      Instructions::bne(unibus, registers, instruction);
       return true;
     case 0x03:
-      Instructions::beq(unibus.ram(), registers, instruction);
+      Instructions::beq(unibus, registers, instruction);
       return true;
     case 0x04:
-      Instructions::bge(unibus.ram(), registers, instruction);
+      Instructions::bge(unibus, registers, instruction);
       return true;
     case 0x05:
-      Instructions::blt(unibus.ram(), registers, instruction);
+      Instructions::blt(unibus, registers, instruction);
       return true;
     case 0x06:
-      Instructions::bgt(unibus.ram(), registers, instruction);
+      Instructions::bgt(unibus, registers, instruction);
       return true;
     case 0x07:
-      Instructions::ble(unibus.ram(), registers, instruction);
+      Instructions::ble(unibus, registers, instruction);
       return true;
     case 0x80:
-      Instructions::bpl(unibus.ram(), registers, instruction);
+      Instructions::bpl(unibus, registers, instruction);
       return true;
     case 0x81:
-      Instructions::bmi(unibus.ram(), registers, instruction);
+      Instructions::bmi(unibus, registers, instruction);
       return true;
     case 0x82:
-      Instructions::bhi(unibus.ram(), registers, instruction);
+      Instructions::bhi(unibus, registers, instruction);
       return true;
     case 0x83:
-      Instructions::blos(unibus.ram(), registers, instruction);
+      Instructions::blos(unibus, registers, instruction);
       return true;
     case 0x84:
-      Instructions::bvc(unibus.ram(), registers, instruction);
+      Instructions::bvc(unibus, registers, instruction);
       return true;
     case 0x85:
-      Instructions::bvs(unibus.ram(), registers, instruction);
+      Instructions::bvs(unibus, registers, instruction);
       return true;
     case 0x86:
-      Instructions::bcc(unibus.ram(), registers, instruction);
+      Instructions::bcc(unibus, registers, instruction);
       return true;
     case 0x87:
-      Instructions::bcs(unibus.ram(), registers, instruction);
+      Instructions::bcs(unibus, registers, instruction);
       return true;
     default:
       break;
@@ -176,19 +185,19 @@ pdp11::execute(std::uint16_t word)
 
   // JMP: 000100-000177
   if ((word & 0xFFC0) == 0x0040) {
-    Instructions::jmp(unibus.ram(), registers, instruction);
+    Instructions::jmp(unibus, registers, instruction);
     return true;
   }
 
   // JSR: 004000-004777
   if ((word & 0xFE00) == 0x0800) {
-    Instructions::jsr(unibus.ram(), registers, instruction);
+    Instructions::jsr(unibus, registers, instruction);
     return true;
   }
 
   // RTS: 000200-000207
   if ((word & 0xFFF8) == 0x0080) {
-    Instructions::rts(unibus.ram(), registers, instruction);
+    Instructions::rts(unibus, registers, instruction);
     return true;
   }
 
@@ -198,39 +207,39 @@ pdp11::execute(std::uint16_t word)
       case 000240: // NOP
         return true;
       case 000241:
-        Instructions::clc(unibus.ram(), registers, instruction);
+        Instructions::clc(unibus, registers, instruction);
         return true;
       case 000242:
-        Instructions::clv(unibus.ram(), registers, instruction);
+        Instructions::clv(unibus, registers, instruction);
         return true;
       case 000243:
-        Instructions::clvc(unibus.ram(), registers, instruction);
+        Instructions::clvc(unibus, registers, instruction);
         return true;
       case 000244:
-        Instructions::clz(unibus.ram(), registers, instruction);
+        Instructions::clz(unibus, registers, instruction);
         return true;
       case 000250:
-        Instructions::cln(unibus.ram(), registers, instruction);
+        Instructions::cln(unibus, registers, instruction);
         return true;
       case 000257:
-        Instructions::clcc(unibus.ram(), registers, instruction);
+        Instructions::clcc(unibus, registers, instruction);
         return true;
       case 000260: // NOP
         return true;
       case 000261:
-        Instructions::sec(unibus.ram(), registers, instruction);
+        Instructions::sec(unibus, registers, instruction);
         return true;
       case 000262:
-        Instructions::sev(unibus.ram(), registers, instruction);
+        Instructions::sev(unibus, registers, instruction);
         return true;
       case 000264:
-        Instructions::sez(unibus.ram(), registers, instruction);
+        Instructions::sez(unibus, registers, instruction);
         return true;
       case 000270:
-        Instructions::sen(unibus.ram(), registers, instruction);
+        Instructions::sen(unibus, registers, instruction);
         return true;
       case 000277:
-        Instructions::secc(unibus.ram(), registers, instruction);
+        Instructions::secc(unibus, registers, instruction);
         return true;
       default:
         return fault();
@@ -241,28 +250,28 @@ pdp11::execute(std::uint16_t word)
     switch (instruction.opcode) {
       case 001:
       case 011:
-        Instructions::mov(unibus.ram(), registers, instruction);
+        Instructions::mov(unibus, registers, instruction);
         return true;
       case 002:
-        Instructions::cmp(unibus.ram(), registers, instruction);
+        Instructions::cmp(unibus, registers, instruction);
         return true;
       case 003:
       case 013:
-        Instructions::bit(unibus.ram(), registers, instruction);
+        Instructions::bit(unibus, registers, instruction);
         return true;
       case 004:
       case 014:
-        Instructions::bic(unibus.ram(), registers, instruction);
+        Instructions::bic(unibus, registers, instruction);
         return true;
       case 005:
       case 015:
-        Instructions::bis(unibus.ram(), registers, instruction);
+        Instructions::bis(unibus, registers, instruction);
         return true;
       case 006:
-        Instructions::add(unibus.ram(), registers, instruction);
+        Instructions::add(unibus, registers, instruction);
         return true;
       case 016:
-        Instructions::sub(unibus.ram(), registers, instruction);
+        Instructions::sub(unibus, registers, instruction);
         return true;
       default:
         // Includes CMPB (012), which is not part of this ISA subset.
@@ -272,43 +281,43 @@ pdp11::execute(std::uint16_t word)
 
   switch (instruction.opcode) {
     case 003:
-      Instructions::swab(unibus.ram(), registers, instruction);
+      Instructions::swab(unibus, registers, instruction);
       return true;
     case 050:
-      Instructions::clr(unibus.ram(), registers, instruction);
+      Instructions::clr(unibus, registers, instruction);
       return true;
     case 051:
-      Instructions::com(unibus.ram(), registers, instruction);
+      Instructions::com(unibus, registers, instruction);
       return true;
     case 052:
-      Instructions::inc(unibus.ram(), registers, instruction);
+      Instructions::inc(unibus, registers, instruction);
       return true;
     case 053:
-      Instructions::dec(unibus.ram(), registers, instruction);
+      Instructions::dec(unibus, registers, instruction);
       return true;
     case 054:
-      Instructions::neg(unibus.ram(), registers, instruction);
+      Instructions::neg(unibus, registers, instruction);
       return true;
     case 055:
-      Instructions::adc(unibus.ram(), registers, instruction);
+      Instructions::adc(unibus, registers, instruction);
       return true;
     case 056:
-      Instructions::sbc(unibus.ram(), registers, instruction);
+      Instructions::sbc(unibus, registers, instruction);
       return true;
     case 057:
-      Instructions::tst(unibus.ram(), registers, instruction);
+      Instructions::tst(unibus, registers, instruction);
       return true;
     case 060:
-      Instructions::ror(unibus.ram(), registers, instruction);
+      Instructions::ror(unibus, registers, instruction);
       return true;
     case 061:
-      Instructions::rol(unibus.ram(), registers, instruction);
+      Instructions::rol(unibus, registers, instruction);
       return true;
     case 062:
-      Instructions::asr(unibus.ram(), registers, instruction);
+      Instructions::asr(unibus, registers, instruction);
       return true;
     case 063:
-      Instructions::asl(unibus.ram(), registers, instruction);
+      Instructions::asl(unibus, registers, instruction);
       return true;
     default:
       return fault();

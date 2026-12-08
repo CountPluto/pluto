@@ -19,7 +19,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define ICE_PDP_TYPES_H
 
 #include <array>
+#include <concepts>
 #include <cstdint>
+#include <tuple>
+#include <utility>
 
 namespace Types {
 
@@ -39,23 +42,208 @@ enum Registers
 };
 
 using RegistersT = std::array<uint16_t, 9>;
-using MemoryT = std::array<uint8_t, 56 * 1024>;
+using RamT = std::array<uint8_t, 56 * 1024>;
 
-struct Bus
-{
-private:
-  Types::MemoryT memory{};
-
-public:
-  void reset();
-  [[nodiscard]] Types::MemoryT& ram() noexcept { return memory; }
-  [[nodiscard]] const Types::MemoryT& ram() const noexcept { return memory; }
-
-  uint16_t read_word(const uint16_t address) const;
-  void write_word(const uint16_t address, const uint16_t value);
-  uint8_t read_byte(const uint16_t address) const;
-  void write_byte(const uint16_t address, const uint8_t value);
+// Fixed peripherals are composed into a Bus with a compile-time tuple. There
+// is deliberately no runtime device interface: each device is a concrete type
+// and dispatch is resolved by the compiler.
+template<class Device>
+concept DeviceConcept = requires(Device device,
+                                 const Device const_device,
+                                 std::uint16_t offset,
+                                 std::uint16_t value) {
+  { Device::base } -> std::convertible_to<std::uint16_t>;
+  { Device::size } -> std::convertible_to<std::uint16_t>;
+  { const_device.read_word(offset) } -> std::same_as<std::uint16_t>;
+  { device.write_word(offset, value) } -> std::same_as<void>;
+  { const_device.read_byte(offset) } -> std::same_as<std::uint8_t>;
+  { device.write_byte(offset, static_cast<std::uint8_t>(value)) } ->
+    std::same_as<void>;
+  { device.reset() } -> std::same_as<void>;
 };
-} // namespace Types ;
+
+template<DeviceConcept... Devices>
+class BasicBus
+{
+public:
+  static constexpr std::uint16_t io_base = 0160000;
+
+  BasicBus() = default;
+
+  void reset()
+  {
+    ram_.fill(0);
+    std::apply([](auto&... device) { (device.reset(), ...); }, devices_);
+    bus_error_ = false;
+  }
+
+  [[nodiscard]] RamT& ram() noexcept { return ram_; }
+  [[nodiscard]] const RamT& ram() const noexcept { return ram_; }
+  [[nodiscard]] std::size_t size() const noexcept { return ram_.size(); }
+
+  [[nodiscard]] bool bus_error() const noexcept { return bus_error_; }
+  void clear_bus_error() const noexcept { bus_error_ = false; }
+
+  [[nodiscard]] std::uint16_t read_word(const std::uint16_t address) const
+  {
+    if (address < ram_.size()) {
+      if ((address & 1U) != 0U ||
+          static_cast<std::size_t>(address) + 1 >= ram_.size()) {
+        bus_error_ = true;
+        return 0;
+      }
+      return static_cast<std::uint16_t>(ram_[address] |
+                                        (ram_[address + 1] << 8));
+    }
+
+    if (address >= io_base) {
+      std::uint16_t value = 0;
+      const bool hit = visit_io_read(
+        address,
+        [&value](const auto& device, std::uint16_t offset) {
+          value = device.read_word(offset);
+        });
+      if (!hit) {
+        bus_error_ = true;
+      }
+      return value;
+    }
+
+    bus_error_ = true;
+    return 0;
+  }
+
+  void write_word(const std::uint16_t address, const std::uint16_t value)
+  {
+    if (address < ram_.size()) {
+      if ((address & 1U) != 0U ||
+          static_cast<std::size_t>(address) + 1 >= ram_.size()) {
+        bus_error_ = true;
+        return;
+      }
+      ram_[address] = value & 0xff;
+      ram_[address + 1] = (value >> 8) & 0xff;
+      return;
+    }
+
+    if (address >= io_base) {
+      const bool hit = visit_io_write(
+        address,
+        [value](auto& device, std::uint16_t offset) {
+          device.write_word(offset, value);
+        });
+      if (!hit) {
+        bus_error_ = true;
+      }
+      return;
+    }
+
+    bus_error_ = true;
+  }
+
+  [[nodiscard]] std::uint8_t read_byte(const std::uint16_t address) const
+  {
+    if (address < ram_.size()) {
+      return ram_[address];
+    }
+
+    if (address >= io_base) {
+      std::uint8_t value = 0;
+      const bool hit = visit_io_read(
+        address,
+        [&value](const auto& device, std::uint16_t offset) {
+          value = device.read_byte(offset);
+        });
+      if (!hit) {
+        bus_error_ = true;
+      }
+      return value;
+    }
+
+    bus_error_ = true;
+    return 0;
+  }
+
+  void write_byte(const std::uint16_t address, const std::uint8_t value)
+  {
+    if (address < ram_.size()) {
+      ram_[address] = value;
+      return;
+    }
+
+    if (address >= io_base) {
+      const bool hit = visit_io_write(
+        address,
+        [value](auto& device, std::uint16_t offset) {
+          device.write_byte(offset, value);
+        });
+      if (!hit) {
+        bus_error_ = true;
+      }
+      return;
+    }
+
+    bus_error_ = true;
+  }
+
+private:
+  template<class Function>
+  [[nodiscard]] bool visit_io_read(const std::uint16_t address,
+                                   Function function) const
+  {
+    return std::apply(
+      [&](const auto&... device) {
+        return (read_hit(device, address, function) || ...);
+      },
+      devices_);
+  }
+
+  template<class Function>
+  [[nodiscard]] bool visit_io_write(const std::uint16_t address,
+                                    Function function)
+  {
+    return std::apply(
+      [&](auto&... device) {
+        return (write_hit(device, address, function) || ...);
+      },
+      devices_);
+  }
+
+  template<class Device, class Function>
+  [[nodiscard]] static bool read_hit(const Device& device,
+                                     const std::uint16_t address,
+                                     Function& function)
+  {
+    if (address < Device::base ||
+        static_cast<std::uint32_t>(address - Device::base) >= Device::size) {
+      return false;
+    }
+    function(device, static_cast<std::uint16_t>(address - Device::base));
+    return true;
+  }
+
+  template<class Device, class Function>
+  [[nodiscard]] static bool write_hit(Device& device,
+                                      const std::uint16_t address,
+                                      Function& function)
+  {
+    if (address < Device::base ||
+        static_cast<std::uint32_t>(address - Device::base) >= Device::size) {
+      return false;
+    }
+    function(device, static_cast<std::uint16_t>(address - Device::base));
+    return true;
+  }
+
+  RamT ram_{};
+  std::tuple<Devices...> devices_{};
+  mutable bool bus_error_ = false;
+};
+
+// Production bus. Devices are added to this alias as they are implemented.
+using Bus = BasicBus<>;
+using MemoryT = Bus;
+
+} // namespace Types
 
 #endif

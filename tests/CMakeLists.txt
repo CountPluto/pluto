@@ -14,6 +14,7 @@ file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/addressing/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/operand/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/cpu/*.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/bus/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/instructions/*.cpp
 )
 
@@ -72,7 +73,6 @@ set(INSTRUCTION_SOURCES
   ${SRC_DIR}/instructions/clse-v.cpp
   ${SRC_DIR}/instructions/clse-z.cpp
   ${SRC_DIR}/instructions/secc.cpp
-  ${SRC_DIR}/types.cpp
   ${SRC_DIR}/ka11.cpp
   ${SRC_DIR}/loader.cpp
 )
