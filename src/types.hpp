@@ -52,6 +52,12 @@ enum Registers
 using RegistersT = std::array<uint16_t, 9>;
 using RamT = std::array<uint8_t, 56 * 1024>;
 
+struct InterruptRequest
+{
+  Interrupt interrupt;
+  std::size_t source; // 0 = injected/manual, 1+ = device tuple index
+};
+
 struct BusAccessEvent
 {
   std::uint16_t address;
@@ -115,16 +121,22 @@ public:
     }
   }
 
-  [[nodiscard]] std::optional<Interrupt> pending_interrupt() const noexcept
+  [[nodiscard]] std::optional<InterruptRequest> pending_interrupt() const
   {
-    std::optional<Interrupt> pending = pending_interrupt_;
-    const auto merge = [&pending](const auto& device) {
+    std::optional<InterruptRequest> pending;
+    if (pending_interrupt_) {
+      pending = InterruptRequest{ *pending_interrupt_, 0 };
+    }
+
+    std::size_t source = 1;
+    const auto merge = [&pending, &source](const auto& device) {
       const std::optional<Interrupt> device_interrupt =
         device.pending_interrupt();
       if (device_interrupt &&
-          (!pending || device_interrupt->priority > pending->priority)) {
-        pending = device_interrupt;
+          (!pending || device_interrupt->priority > pending->interrupt.priority)) {
+        pending = InterruptRequest{ *device_interrupt, source };
       }
+      ++source;
     };
     std::apply([&merge](const auto&... device) { (merge(device), ...); },
                devices_);
@@ -138,12 +150,21 @@ public:
 
   void clear_interrupt() noexcept { pending_interrupt_.reset(); }
 
-  void acknowledge_interrupt()
+  void acknowledge_interrupt(const std::size_t source)
   {
-    const auto acknowledge = [](auto& device) {
-      if constexpr (requires { device.acknowledge_interrupt(); }) {
-        device.acknowledge_interrupt();
+    if (source == 0) {
+      pending_interrupt_.reset();
+      return;
+    }
+
+    std::size_t index = 1;
+    const auto acknowledge = [source, &index](auto& device) {
+      if (index == source) {
+        if constexpr (requires { device.acknowledge_interrupt(); }) {
+          device.acknowledge_interrupt();
+        }
       }
+      ++index;
     };
     std::apply([&acknowledge](auto&... device) { (acknowledge(device), ...); },
                devices_);

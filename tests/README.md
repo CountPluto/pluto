@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-268 passed, 0 failed, 268 total (647 checks)
+269 passed, 0 failed, 269 total (652 checks)
 ```
 
 All covered instructions, CPU integration tests, Bus and device tests pass. The
@@ -217,6 +217,7 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `switch_register_reads_value` | console switch register 177570 |
 | `kw11l_monitor_sets_and_clears` | line-clock monitor bit |
 | `kw11l_interrupt` | line-clock vector 100/BR6 |
+| `interrupt_ack_clears_only_selected_source` | source-specific interrupt acknowledgement |
 
 ## Condition-code reference
 
@@ -243,7 +244,7 @@ Branch conditions follow the handbook pages 69-88.
 
 ## Test findings
 
-All 268 tests pass. The main issues found and fixed while building this suite
+All 269 tests pass. The main issues found and fixed while building this suite
 were:
 
 - register writes falling through into memory location 0;

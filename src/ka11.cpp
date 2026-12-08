@@ -154,21 +154,23 @@ pdp11::fault()
 bool
 pdp11::accept_interrupt()
 {
-  const std::optional<Interrupt> interrupt = unibus.pending_interrupt();
-  if (!interrupt) {
+  const std::optional<InterruptRequest> request = unibus.pending_interrupt();
+  if (!request) {
     return false;
   }
 
   const std::uint8_t current_priority =
     static_cast<std::uint8_t>((registers[status] >> 5) & 0b111);
-  if (interrupt->priority <= current_priority) {
+  if (request->interrupt.priority <= current_priority) {
     return false;
   }
 
-  unibus.clear_interrupt();
-  unibus.acknowledge_interrupt();
+  if (request->source == 0) {
+    unibus.clear_interrupt();
+  }
+  unibus.acknowledge_interrupt(request->source);
   waiting = false;
-  return trap(interrupt->vector);
+  return trap(request->interrupt.vector);
 }
 
 bool

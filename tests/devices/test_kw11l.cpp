@@ -37,12 +37,36 @@ TEST(kw11l_interrupt)
 
   const auto interrupt = bus.pending_interrupt();
   t.expect_true(interrupt.has_value(), "interrupt");
-  t.expect_eq(interrupt->vector, 0000100, "vector");
-  t.expect_eq(interrupt->priority, 6, "priority");
+  t.expect_eq(interrupt->interrupt.vector, 0000100, "vector");
+  t.expect_eq(interrupt->interrupt.priority, 6, "priority");
 
-  bus.acknowledge_interrupt();
+  bus.acknowledge_interrupt(interrupt->source);
   t.expect_true(!bus.pending_interrupt().has_value(), "acknowledged");
 
   bus.write_word(0177546, 0);
   t.expect_true(!bus.pending_interrupt().has_value(), "cleared");
+}
+
+TEST(interrupt_ack_clears_only_selected_source)
+{
+  Types::Bus bus;
+  bus.reset();
+  auto& clock = bus.device<Devices::KW11L>();
+  clock.set_period(1);
+  bus.write_word(0177546, 000100); // clock IE
+  bus.request_interrupt(Types::Interrupt{000200, 4});
+
+  clock.tick();
+  const auto clock_request = bus.pending_interrupt();
+  t.expect_true(clock_request.has_value(), "clock request");
+  t.expect_eq(clock_request->interrupt.priority, 6, "clock priority");
+
+  bus.acknowledge_interrupt(clock_request->source);
+
+  const auto manual_request = bus.pending_interrupt();
+  t.expect_true(manual_request.has_value(), "manual request survives");
+  t.expect_eq(manual_request->source, 0, "manual source");
+
+  bus.acknowledge_interrupt(manual_request->source);
+  t.expect_true(!bus.pending_interrupt().has_value(), "all clear");
 }
