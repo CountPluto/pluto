@@ -4,13 +4,17 @@
 #include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QKeyEvent>
+#include <QLinearGradient>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPen>
+#include <QRadialGradient>
+#include <QRandomGenerator>
 #include <Qt>
 
 #include <algorithm>
+#include <cmath>
 
 namespace Frontend {
 
@@ -19,6 +23,7 @@ ConsoleWidget::ConsoleWidget(QWidget* parent) : QWidget(parent)
   setFocusPolicy(Qt::StrongFocus);
   setMinimumSize(640, 420);
   setAttribute(Qt::WA_OpaquePaintEvent);
+  effects_timer_.start();
   start_animation();
 }
 
@@ -60,12 +65,19 @@ ConsoleWidget::set_animation_enabled(const bool enabled)
 }
 
 void
+ConsoleWidget::set_crt_effects(const bool enabled)
+{
+  crt_effects_ = enabled;
+  update();
+}
+
+void
 ConsoleWidget::tick_animation()
 {
-  if (animation_active_) {
-    if (animation_timer_.elapsed() >= 3000) {
-      animation_active_ = false;
-    }
+  if (animation_active_ && animation_timer_.elapsed() >= 3000) {
+    animation_active_ = false;
+  }
+  if (animation_active_ || crt_effects_) {
     update();
   }
 }
@@ -155,13 +167,16 @@ ConsoleWidget::paintEvent(QPaintEvent*)
   const qreal origin_y = screen_rect.center().y() - text_height / 2.0;
 
   painter.setClipRect(screen_rect);
-  painter.setPen(QColor(0x7c, 0xff, 0xb2));
 
   const auto& lines = screen_.lines();
   for (int row = 0; row < TerminalScreen::rows; ++row) {
+    const QString line =
+      QString::fromStdString(lines[row]).left(TerminalScreen::columns);
+    if (line.trimmed().isEmpty()) {
+      continue;
+    }
     const qreal y = origin_y + char_height * (row + 1) - metrics.descent();
-    painter.drawText(QPointF(origin_x, y),
-                     QString::fromStdString(lines[row]).left(TerminalScreen::columns));
+    draw_glow_text(painter, QPointF(origin_x, y), line);
   }
 
   const int cursor_row = std::clamp(screen_.cursor_row(), 0, TerminalScreen::rows - 1);
@@ -174,14 +189,102 @@ ConsoleWidget::paintEvent(QPaintEvent*)
   painter.setBrush(QColor(0x7c, 0xff, 0xb2, 170));
   painter.drawRect(cursor);
 
-  // Restrained scanline treatment.
-  painter.setPen(QPen(QColor(0x00, 0x00, 0x00, 70), 1));
-  for (qreal y = screen_rect.top() + 1; y < screen_rect.bottom(); y += 4) {
+  paint_animation(painter, screen_rect);
+  paint_crt_effects(painter, screen_rect);
+}
+
+void
+ConsoleWidget::draw_glow_text(QPainter& painter,
+                              const QPointF& position,
+                              const QString& text)
+{
+  if (!crt_effects_) {
+    painter.setPen(QColor(0x7c, 0xff, 0xb2));
+    painter.drawText(position, text);
+    return;
+  }
+
+  // A modest phosphor halo plus chromatic edge fringe. Keep the solid glyphs
+  // on top so the result stays readable.
+  painter.setPen(QColor(0x7c, 0xff, 0xb2, 34));
+  painter.drawText(position + QPointF(-1.2, 0.0), text);
+  painter.drawText(position + QPointF(1.2, 0.0), text);
+  painter.drawText(position + QPointF(0.0, -1.2), text);
+  painter.drawText(position + QPointF(0.0, 1.2), text);
+
+  painter.setPen(QColor(0xff, 0x62, 0x62, 18));
+  painter.drawText(position + QPointF(-1.8, 0.0), text);
+  painter.setPen(QColor(0x62, 0xdf, 0xff, 18));
+  painter.drawText(position + QPointF(1.8, 0.0), text);
+
+  painter.setPen(QColor(0x9c, 0xff, 0xc3));
+  painter.drawText(position, text);
+}
+
+void
+ConsoleWidget::paint_crt_effects(QPainter& painter, const QRectF& screen_rect)
+{
+  if (!crt_effects_) {
+    return;
+  }
+
+  painter.save();
+  painter.setClipRect(screen_rect);
+  const qreal t = static_cast<qreal>(effects_timer_.elapsed()) / 1000.0;
+
+  // Scanlines.
+  painter.setPen(QPen(QColor(0x00, 0x00, 0x00, 68), 1));
+  for (qreal y = screen_rect.top() + 1; y < screen_rect.bottom(); y += 3) {
     painter.drawLine(QPointF(screen_rect.left(), y),
                      QPointF(screen_rect.right(), y));
   }
 
-  paint_animation(painter, screen_rect);
+  // Slow rolling refresh band.
+  const qreal band_center =
+    screen_rect.top() + std::fmod(t * 54.0, screen_rect.height() + 120.0) - 60.0;
+  QLinearGradient band(0.0, band_center - 42.0, 0.0, band_center + 42.0);
+  band.setColorAt(0.0, QColor(0x9c, 0xff, 0xc3, 0));
+  band.setColorAt(0.45, QColor(0x9c, 0xff, 0xc3, 9));
+  band.setColorAt(0.55, QColor(0x9c, 0xff, 0xc3, 9));
+  band.setColorAt(1.0, QColor(0x9c, 0xff, 0xc3, 0));
+  painter.fillRect(QRectF(screen_rect.left(),
+                          band_center - 42.0,
+                          screen_rect.width(),
+                          84.0),
+                   band);
+
+  // Very slow flicker; enough to feel alive without hurting readability.
+  const int flicker = static_cast<int>(4.0 + 4.0 * std::sin(t * 7.3));
+  painter.fillRect(screen_rect, QColor(0x00, 0x00, 0x00, flicker));
+
+  // Vignette and curved-glass falloff.
+  QRadialGradient vignette(screen_rect.center(),
+                           std::max(screen_rect.width(), screen_rect.height()) * 0.72);
+  vignette.setColorAt(0.0, QColor(0x00, 0x00, 0x00, 0));
+  vignette.setColorAt(0.55, QColor(0x00, 0x00, 0x00, 18));
+  vignette.setColorAt(0.82, QColor(0x00, 0x00, 0x00, 96));
+  vignette.setColorAt(1.0, QColor(0x00, 0x00, 0x00, 185));
+  painter.fillRect(screen_rect, vignette);
+
+  // Sparse phosphor speckle.
+  QRandomGenerator random(static_cast<quint32>(effects_timer_.elapsed() / 33));
+  for (int i = 0; i < 90; ++i) {
+    const qreal x = screen_rect.left() + random.bounded(screen_rect.width());
+    const qreal y = screen_rect.top() + random.bounded(screen_rect.height());
+    painter.setPen(QColor(0xb0, 0xff, 0xc8, 16 + (i % 22)));
+    painter.drawPoint(QPointF(x, y));
+  }
+
+  // A faint glass reflection across the upper-left of the tube.
+  QLinearGradient glass(screen_rect.topLeft(),
+                        QPointF(screen_rect.left() + screen_rect.width() * 0.7,
+                                screen_rect.top() + screen_rect.height() * 0.7));
+  glass.setColorAt(0.0, QColor(0xff, 0xff, 0xff, 10));
+  glass.setColorAt(0.35, QColor(0xff, 0xff, 0xff, 2));
+  glass.setColorAt(1.0, QColor(0xff, 0xff, 0xff, 0));
+  painter.fillRect(screen_rect, glass);
+
+  painter.restore();
 }
 
 void

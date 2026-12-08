@@ -79,6 +79,10 @@ it remains unit-testable. Add `QOpenGLWidget`/shader effects only if the
 - Login and shell input verified headlessly.
 - Skippable CRT startup animation: power-on beam, PLUTO title, device
   diagnostics, progress bar and fade into the guest console.
+- Advanced CRT post-processing with a toolbar toggle:
+  phosphor glow and chromatic fringe, scanlines, rolling refresh band,
+  vignette/curved-glass falloff, slow flicker, sparse phosphor speckle and a
+  faint glass reflection.
 - Headless screenshot/console-text smoke options:
   `--screenshot FILE`, `--screenshot-delay MS`, `--type TEXT` and
   `--no-boot-animation`.

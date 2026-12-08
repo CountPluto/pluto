@@ -60,7 +60,10 @@ Qt GUI:
   --rf-image .cache/research-unix-v2-beta/s1s2unix_rf.img
 ```
 
-The GUI starts with a skippable CRT boot animation. Useful automation options:
+The GUI starts with a skippable CRT boot animation and advanced CRT effects
+(phosphor glow, scanlines, rolling refresh band, vignette, flicker, speckle and
+glass reflection). The **CRT FX** toolbar button toggles the effect layer.
+Useful automation options:
 
 ```text
 --no-boot-animation

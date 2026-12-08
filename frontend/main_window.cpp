@@ -112,6 +112,11 @@ MainWindow::build_ui()
     " border: 1px solid #657350; border-radius: 4px; padding: 5px 10px; }"
     "QPushButton:hover { background: #3a4830; }"
     "QToolBar { background: #171d14; border: 0; spacing: 4px; }"
+    "QToolButton { background: transparent; color: #d8d2b0;"
+    " padding: 4px 9px; border: 1px solid transparent; border-radius: 4px; }"
+    "QToolButton:hover { background: #293323; }"
+    "QToolButton:checked { background: #3a4830; border: 1px solid #7cffb2;"
+    " color: #b9d18f; }"
     "QStatusBar { background: #171d14; color: #9aa880; }"));
 
   console_ = new ConsoleWidget(this);
@@ -168,6 +173,13 @@ MainWindow::build_ui()
   auto* run_action = toolbar->addAction(QStringLiteral("Run / Pause"));
   auto* step_action = toolbar->addAction(QStringLiteral("Step"));
   auto* reset_action = toolbar->addAction(QStringLiteral("Reset + Boot"));
+  toolbar->addSeparator();
+  auto* crt_action = toolbar->addAction(QStringLiteral("CRT FX"));
+  crt_action->setCheckable(true);
+  crt_action->setChecked(true);
+  connect(crt_action, &QAction::toggled, this, [this](const bool enabled) {
+    console_->set_crt_effects(enabled);
+  });
   connect(run_action, &QAction::triggered, this, [this] {
     set_running(!running_.load());
   });
