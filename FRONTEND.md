@@ -79,8 +79,10 @@ it remains unit-testable. Add `QOpenGLWidget`/shader effects only if the
 - Login and shell input verified headlessly.
 - Skippable CRT startup animation: power-on beam, PLUTO title, device
   diagnostics, progress bar and fade into the guest console.
-- Smooth full-speed mode in both frontends: CLI `--smooth` and the GUI
-  **Smooth ON/OFF** toolbar toggle (default on).
+- Full-speed mode in both frontends: CLI `--smooth` and the GUI
+  **Full Speed ON/OFF** toolbar toggle (default on). ON uses larger
+  unthrottled CPU slices; OFF uses smaller slices with idle sleeps. The status
+  line reports `FULL SPEED` or `THROTTLED`.
 - Pause indication: toolbar changes to **Run**, identity lamp shows `● PAUSED`,
   and the console displays a prominent `PAUSED` badge.
 - Primary emulation states are only **RUNNING**, **PAUSED**, and **HALTED**.

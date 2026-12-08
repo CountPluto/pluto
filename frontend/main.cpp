@@ -42,7 +42,7 @@ main(int argc, char* argv[])
   parser.addOption(no_animation_option);
   const QCommandLineOption no_smooth_option(
     QStringLiteral("no-smooth"),
-    QStringLiteral("Start with smooth full-speed mode disabled"));
+    QStringLiteral("Start with full speed disabled (throttled)"));
   parser.addOption(no_smooth_option);
   const QCommandLineOption paused_option(
     QStringLiteral("paused"),

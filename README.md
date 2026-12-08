@@ -30,7 +30,7 @@ Boot Unix v2.
 - CPU debug facilities (stop-at, watchpoints, I/O tracing, PC history, scoped
   dumps) are available.
 - The Qt graphical console includes a CRT startup animation, CRT effects,
-  scrollback, machine/image identity, pause state and smooth full-speed mode.
+  scrollback, machine/image identity, pause state and explicit full-speed/throttled modes.
 - Next: richer debug instrumentation and packaging.
 
 ## Dependencies
@@ -194,10 +194,14 @@ Useful automation options:
 
 GUI full-speed mode:
 
-- The **Smooth ON/OFF** toolbar toggle is enabled by default and gives the CPU
-  larger full-speed execution slices.
-- Turning it off falls back to smaller slices with idle throttling.
-- `--no-smooth` starts the GUI in throttled mode.
+- The **Full Speed ON/OFF** toolbar toggle is enabled by default and gives the
+  CPU larger full-speed execution slices.
+- Turning it off switches to **THROTTLED** mode: smaller CPU slices with idle
+  sleeps.
+- The status panel always shows the active mode as `FULL SPEED` or
+  `THROTTLED`.
+- `--no-smooth` starts the GUI in throttled mode (kept as a compatibility
+  option).
 - `--paused` starts the machine paused.
 
 The GUI uses three primary states:

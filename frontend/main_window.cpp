@@ -166,6 +166,7 @@ MainWindow::build_ui()
   processor_layout->addRow(QStringLiteral("PSW"), psw_label_);
 
   status_label_ = new QLabel(QStringLiteral("BOOTING"), this);
+  status_label_->setWordWrap(true);
   status_label_->setStyleSheet(QStringLiteral("color: #b9d18f; font-weight: bold;"));
   devices_label_ = new QLabel(QStringLiteral("waiting for devices"), this);
   devices_label_->setWordWrap(true);
@@ -253,16 +254,16 @@ MainWindow::build_ui()
     crt_action->setText(enabled ? QStringLiteral("CRT FX ON")
                                 : QStringLiteral("CRT FX OFF"));
   });
-  smooth_action_ = toolbar->addAction(QStringLiteral("Smooth ON"));
+  smooth_action_ = toolbar->addAction(QStringLiteral("Full Speed ON"));
   auto* smooth_action = smooth_action_;
   smooth_action->setCheckable(true);
   smooth_action->setChecked(true);
   smooth_action->setToolTip(
-    QStringLiteral("Full speed: larger CPU slices; OFF: throttled idle"));
+    QStringLiteral("ON: full-speed CPU slices; OFF: throttled/smooth idle"));
   connect(smooth_action, &QAction::toggled, this, [this, smooth_action](const bool enabled) {
     set_smooth(enabled);
-    smooth_action->setText(enabled ? QStringLiteral("Smooth ON")
-                                   : QStringLiteral("Smooth OFF"));
+    smooth_action->setText(enabled ? QStringLiteral("Full Speed ON")
+                                   : QStringLiteral("Full Speed OFF"));
   });
   connect(run_action, &QAction::triggered, this, [this] {
     set_running(!running_.load());
@@ -352,8 +353,8 @@ MainWindow::set_smooth_enabled(const bool enabled)
   set_smooth(enabled);
   if (smooth_action_ != nullptr) {
     smooth_action_->setChecked(enabled);
-    smooth_action_->setText(enabled ? QStringLiteral("Smooth ON")
-                                    : QStringLiteral("Smooth OFF"));
+    smooth_action_->setText(enabled ? QStringLiteral("Full Speed ON")
+                                    : QStringLiteral("Full Speed OFF"));
   }
 }
 
@@ -464,8 +465,10 @@ MainWindow::update_debug_view()
     state_lamp_->setStyleSheet(lamp_style);
   }
   status_label_->setText(
-    QStringLiteral("%1   %2 instructions   %3 console bytes")
-      .arg(state)
+    QStringLiteral("%1  //  %2\n%3 instructions  //  %4 console bytes")
+      .arg(state,
+           smooth_.load() ? QStringLiteral("FULL SPEED")
+                          : QStringLiteral("THROTTLED"))
       .arg(executed_.load())
       .arg(console_bytes_));
 
@@ -483,10 +486,12 @@ MainWindow::update_debug_view()
       .arg(octal(tks), octal(tps), octal(lks), octal(dcs), octal(ke_ac)));
 
   statusBar()->showMessage(
-    QStringLiteral("PC %1  PSW %2  %3 instructions")
+    QStringLiteral("PC %1  PSW %2  %3 instructions  //  %4")
       .arg(octal(cpu_.registers[Types::program_counter]),
            octal(cpu_.registers[Types::status]))
-      .arg(executed_.load()));
+      .arg(executed_.load())
+      .arg(smooth_.load() ? QStringLiteral("FULL SPEED")
+                          : QStringLiteral("THROTTLED")));
 }
 
 void
