@@ -44,6 +44,10 @@ main(int argc, char* argv[])
     QStringLiteral("no-smooth"),
     QStringLiteral("Start with smooth full-speed mode disabled"));
   parser.addOption(no_smooth_option);
+  const QCommandLineOption paused_option(
+    QStringLiteral("paused"),
+    QStringLiteral("Start the machine paused"));
+  parser.addOption(paused_option);
   const QCommandLineOption screenshot_delay_option(
     QStringLiteral("screenshot-delay"),
     QStringLiteral("Delay before --screenshot in milliseconds"),
@@ -64,6 +68,9 @@ main(int argc, char* argv[])
                               !parser.isSet(no_animation_option));
   if (parser.isSet(no_smooth_option)) {
     window.set_smooth_enabled(false);
+  }
+  if (parser.isSet(paused_option)) {
+    window.set_paused(true);
   }
   window.show();
 

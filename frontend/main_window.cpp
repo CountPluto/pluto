@@ -210,8 +210,9 @@ MainWindow::build_ui()
   separator2->setFrameShape(QFrame::VLine);
   separator2->setObjectName(QStringLiteral("IdentitySep"));
 
-  auto* lamp = new QLabel(QStringLiteral("● READY"), identity);
-  lamp->setObjectName(QStringLiteral("IdentityLamp"));
+  state_lamp_ = new QLabel(QStringLiteral("● WAIT"), identity);
+  state_lamp_->setObjectName(QStringLiteral("IdentityLamp"));
+  auto* lamp = state_lamp_;
 
   identity_layout->addWidget(brand);
   identity_layout->addWidget(separator);
@@ -238,7 +239,8 @@ MainWindow::build_ui()
 
   auto* toolbar = addToolBar(QStringLiteral("Machine"));
   toolbar->setMovable(false);
-  auto* run_action = toolbar->addAction(QStringLiteral("Run / Pause"));
+  run_action_ = toolbar->addAction(QStringLiteral("Pause"));
+  auto* run_action = run_action_;
   auto* step_action = toolbar->addAction(QStringLiteral("Step"));
   auto* reset_action = toolbar->addAction(QStringLiteral("Reset + Boot"));
   toolbar->addSeparator();
@@ -323,9 +325,19 @@ void
 MainWindow::set_running(const bool running)
 {
   running_.store(running);
-  if (run_button_ != nullptr) {
-    run_button_->setText(running ? QStringLiteral("Pause") : QStringLiteral("Run"));
+  if (run_action_ != nullptr) {
+    run_action_->setText(running ? QStringLiteral("Pause") : QStringLiteral("Run"));
   }
+  if (console_ != nullptr) {
+    console_->set_paused(!running);
+  }
+  update_debug_view();
+}
+
+void
+MainWindow::set_paused(const bool paused)
+{
+  set_running(!paused);
 }
 
 void
@@ -436,14 +448,28 @@ MainWindow::update_debug_view()
       .arg(octal(cpu_.registers[Types::status]), flag_text(cpu_.registers[Types::status])));
 
   QString state = QStringLiteral("RUNNING");
+  QString lamp_text = QStringLiteral("● RUNNING");
+  QString lamp_style = QStringLiteral("color: #7cffb2;");
   if (cpu_.faulted) {
     state = QStringLiteral("FAULT");
+    lamp_text = QStringLiteral("● FAULT");
+    lamp_style = QStringLiteral("color: #ff7d6a;");
   } else if (cpu_.halted) {
     state = QStringLiteral("HALT");
-  } else if (cpu_.waiting) {
-    state = QStringLiteral("WAIT");
+    lamp_text = QStringLiteral("● HALT");
+    lamp_style = QStringLiteral("color: #ff7d6a;");
   } else if (!running_.load()) {
     state = QStringLiteral("PAUSED");
+    lamp_text = QStringLiteral("● PAUSED");
+    lamp_style = QStringLiteral("color: #ffc86a;");
+  } else if (cpu_.waiting) {
+    state = QStringLiteral("WAIT");
+    lamp_text = QStringLiteral("● WAIT");
+    lamp_style = QStringLiteral("color: #d8d2b0;");
+  }
+  if (state_lamp_ != nullptr) {
+    state_lamp_->setText(lamp_text);
+    state_lamp_->setStyleSheet(lamp_style);
   }
   status_label_->setText(
     QStringLiteral("%1   %2 instructions   %3 console bytes")

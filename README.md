@@ -70,6 +70,7 @@ Useful automation options:
 ```text
 --no-boot-animation
 --no-smooth
+--paused
 --screenshot FILE
 --screenshot-delay MS
 --type TEXT
@@ -81,6 +82,10 @@ GUI full-speed mode:
   larger full-speed execution slices.
 - Turning it off falls back to smaller slices with idle throttling.
 - `--no-smooth` starts the GUI in throttled mode.
+- `--paused` starts the machine paused.
+
+When paused, the toolbar reads **Run**, the identity lamp turns amber
+`● PAUSED`, and the console shows a `PAUSED` badge.
 
 Console history controls:
 

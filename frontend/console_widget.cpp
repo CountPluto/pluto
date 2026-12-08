@@ -89,6 +89,16 @@ ConsoleWidget::set_crt_effects(const bool enabled)
 }
 
 void
+ConsoleWidget::set_paused(const bool paused)
+{
+  if (paused_ == paused) {
+    return;
+  }
+  paused_ = paused;
+  update();
+}
+
+void
 ConsoleWidget::tick_animation()
 {
   if (animation_active_ && animation_timer_.elapsed() >= 3000) {
@@ -300,6 +310,7 @@ ConsoleWidget::paintEvent(QPaintEvent*)
 
   paint_animation(painter, screen_rect);
   paint_crt_effects(painter, screen_rect);
+  paint_pause_badge(painter, screen_rect);
 }
 
 void
@@ -393,6 +404,32 @@ ConsoleWidget::paint_crt_effects(QPainter& painter, const QRectF& screen_rect)
   glass.setColorAt(1.0, QColor(0xff, 0xff, 0xff, 0));
   painter.fillRect(screen_rect, glass);
 
+  painter.restore();
+}
+
+void
+ConsoleWidget::paint_pause_badge(QPainter& painter, const QRectF& screen_rect)
+{
+  if (!paused_ || animation_active_) {
+    return;
+  }
+
+  painter.save();
+  painter.setClipRect(screen_rect);
+  const QRectF badge(screen_rect.right() - 132.0,
+                     screen_rect.top() + 10.0,
+                     120.0,
+                     30.0);
+  painter.setBrush(QColor(0x2b, 0x20, 0x0b, 225));
+  painter.setPen(QPen(QColor(0xff, 0xc8, 0x6a, 220), 1));
+  painter.drawRoundedRect(badge, 5, 5);
+  QFont font(QStringLiteral("Noto Sans Mono"));
+  font.setStyleHint(QFont::Monospace);
+  font.setPointSizeF(10.0);
+  font.setBold(true);
+  painter.setFont(font);
+  painter.setPen(QColor(0xff, 0xd9, 0x91));
+  painter.drawText(badge, Qt::AlignCenter, QStringLiteral("PAUSED"));
   painter.restore();
 }
 

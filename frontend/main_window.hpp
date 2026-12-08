@@ -34,6 +34,7 @@ public:
   ~MainWindow() override;
   void inject_input(const std::string& text);
   void set_smooth_enabled(bool enabled);
+  void set_paused(bool paused);
   [[nodiscard]] QString console_text() const;
 
 private:
@@ -74,8 +75,10 @@ private:
   QLabel* psw_label_ = nullptr;
   QLabel* status_label_ = nullptr;
   QLabel* devices_label_ = nullptr;
+  QLabel* state_lamp_ = nullptr;
   QPushButton* run_button_ = nullptr;
   QAction* smooth_action_ = nullptr;
+  QAction* run_action_ = nullptr;
 };
 
 } // namespace Frontend

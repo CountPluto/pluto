@@ -35,6 +35,7 @@ public:
   void set_animation_enabled(bool enabled);
   void tick_animation();
   void set_crt_effects(bool enabled);
+  void set_paused(bool paused);
   [[nodiscard]] bool crt_effects() const noexcept { return crt_effects_; }
   [[nodiscard]] bool animation_active() const noexcept { return animation_active_; }
   void scroll_to_live();
@@ -51,6 +52,7 @@ protected:
 private:
   void paint_animation(QPainter& painter, const QRectF& screen_rect);
   void paint_crt_effects(QPainter& painter, const QRectF& screen_rect);
+  void paint_pause_badge(QPainter& painter, const QRectF& screen_rect);
   void draw_glow_text(QPainter& painter,
                       const QPointF& position,
                       const QString& text);
@@ -67,6 +69,7 @@ private:
   bool animation_active_ = false;
   bool animation_enabled_ = true;
   bool crt_effects_ = true;
+  bool paused_ = false;
   QScrollBar* scrollbar_ = nullptr;
   int scroll_offset_ = 0;
   bool updating_scrollbar_ = false;
