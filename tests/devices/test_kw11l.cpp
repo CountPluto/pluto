@@ -15,6 +15,7 @@ TEST(kw11l_monitor_sets_and_clears)
   bus.reset();
   auto& clock = bus.device<Devices::KW11L>();
   clock.set_period(2);
+  bus.write_word(0177546, 0); // clear initial DONE
 
   clock.tick();
   t.expect_eq(bus.read_word(0177546) & 000200, 0, "not yet");

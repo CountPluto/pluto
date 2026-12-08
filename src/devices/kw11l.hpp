@@ -44,7 +44,7 @@ public:
 
   void reset() noexcept
   {
-    monitor_ = false;
+    monitor_ = true; // SIMH initializes KW11-L DONE set
     interrupt_enable_ = false;
     counter_ = 0;
   }
