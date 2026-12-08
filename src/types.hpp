@@ -40,6 +40,22 @@ enum Registers
 
 using RegistersT = std::array<uint16_t, 9>;
 using MemoryT = std::array<uint8_t, 56 * 1024>;
+
+struct Bus
+{
+private:
+  Types::MemoryT memory{};
+
+public:
+  void reset();
+  [[nodiscard]] Types::MemoryT& ram() noexcept { return memory; }
+  [[nodiscard]] const Types::MemoryT& ram() const noexcept { return memory; }
+
+  uint16_t read_word(const uint16_t address) const;
+  void write_word(const uint16_t address, const uint16_t value);
+  uint8_t read_byte(const uint16_t address) const;
+  void write_byte(const uint16_t address, const uint8_t value);
+};
 } // namespace Types ;
 
 #endif

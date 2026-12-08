@@ -41,11 +41,12 @@ expected values.
 ## Current result
 
 ```text
-222 passed, 0 failed, 222 total (498 checks)
+231 passed, 0 failed, 231 total (526 checks)
 ```
 
-All covered instructions pass. The findings and fixes from the test-driven work
-are consolidated in [`llm/README.md`](../llm/README.md).
+All covered instructions and the Phase 0 CPU integration tests pass. The
+findings and fixes from the test-driven work are consolidated in
+[`llm/README.md`](../llm/README.md).
 
 ## Framework design
 
@@ -65,7 +66,10 @@ The framework in `support/test_framework.hpp` is template-based:
   still registered as an individually named test.
 - Assertions use `std::source_location`, `std::string_view` and `std::span`;
   condition codes use a small `Flags` type with `operator|`.
-- `WAIT`, `HALT` and `RESET` are deliberately not tested.
+- `tests/cpu/` exercises the production `pdp11::step()`/`run()` path rather
+  than the instruction descriptors.
+- Instruction-level tests do not execute `WAIT`/`HALT`/`RESET`; CPU integration
+  tests cover `HALT` and `WAIT`, and the illegal-instruction fault path.
 
 ## Layout
 
@@ -81,6 +85,8 @@ tests/
 │   └── test_addressing.cpp
 ├── operand/
 │   └── test_operand.cpp
+├── cpu/
+│   └── test_cpu.cpp
 └── instructions/
     ├── single_operand/
     │   ├── general/              CLR, COM, INC, DEC, NEG, TST
@@ -97,8 +103,9 @@ tests/
         └── test_condition_codes.cpp  CLC/SEC ... CCC/SCC
 ```
 
-`tests/CMakeLists.txt` compiles the instruction sources directly. It excludes
-`src/main.cpp`, `wait.cpp`, `halt.cpp` and `reset.cpp`.
+`tests/CMakeLists.txt` compiles the instruction sources plus `types.cpp`,
+`ka11.cpp` and `loader.cpp`. It excludes `src/main.cpp`, `wait.cpp`, `halt.cpp`
+and `reset.cpp`.
 
 ## Coverage
 
@@ -147,6 +154,20 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | RTI | 105 | 1 | 1 |
 | CLC/SEC, CLV/SEV, CLZ/SEZ, CLN/SEN | 107-108 | 8 | 8 |
 | CLVC, CCC, SCC | 107-108 | 3 | 3 |
+
+### CPU integration (Phase 0)
+
+| Test | Covers |
+| --- | --- |
+| `cpu_clr_r0_and_halt` | decode, CLR, HALT |
+| `cpu_mov_add_and_halt` | immediate/double dispatch |
+| `cpu_branch_taken` | branch dispatch and PC |
+| `cpu_jsr_and_rts` | JSR/RTS through the CPU |
+| `cpu_condition_code_dispatch` | condition-code decode |
+| `cpu_wait_stops_run` | WAIT state |
+| `cpu_illegal_instruction_faults` | illegal instruction fault |
+| `cpu_step_limit` | run() step limit |
+| `cpu_octal_loader` | octal loader integration |
 
 ## Condition-code reference
 

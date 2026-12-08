@@ -1,6 +1,242 @@
-#include "types.hpp"
+/*
+Copyright (C) 2026 Amritpal Singh
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+#include "ka11.hpp"
+#include "loader.hpp"
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <string>
+
+namespace {
+
+void
+usage(const char* program)
+{
+  std::printf(
+    "usage: %s (--binary FILE | --octal FILE) [options]\n"
+    "  --load ADDR    load address (octal, default 01000)\n"
+    "  --pc ADDR      initial PC (octal, default: load address)\n"
+    "  --steps N      maximum instructions (default 1000000)\n"
+    "  --trace        print each instruction before executing it\n"
+    "  --dump         dump final registers and memory\n"
+    "  --help         show this message\n",
+    program);
+}
+
+bool
+parse_octal_arg(const char* text, std::uint16_t& value)
+{
+  try {
+    std::size_t used = 0;
+    const unsigned long parsed = std::stoul(text, &used, 8);
+    if (used != std::strlen(text) || parsed > 0xFFFFUL) {
+      return false;
+    }
+    value = static_cast<std::uint16_t>(parsed);
+    return true;
+  } catch (...) {
+    return false;
+  }
+}
+
+void
+print_flags(std::uint16_t psw)
+{
+  std::printf("N=%d Z=%d V=%d C=%d",
+              (psw >> 3) & 1,
+              (psw >> 2) & 1,
+              (psw >> 1) & 1,
+              psw & 1);
+}
+
+void
+print_trace(const pdp11& cpu)
+{
+  const std::uint16_t pc = cpu.registers[Types::program_counter];
+  std::printf("PC=%06o PSW=%06o ", pc, cpu.registers[Types::status]);
+  print_flags(cpu.registers[Types::status]);
+  if (static_cast<std::size_t>(pc) + 1 < cpu.unibus.ram().size()) {
+    std::printf(" word=%06o", cpu.unibus.read_word(pc));
+  }
+  std::printf("\n");
+}
+
+void
+print_dump(const pdp11& cpu, std::uint16_t load_address)
+{
+  const auto& r = cpu.registers;
+  std::printf("R0=%06o R1=%06o R2=%06o R3=%06o R4=%06o R5=%06o "
+              "SP=%06o PC=%06o PSW=%06o ",
+              r[0],
+              r[1],
+              r[2],
+              r[3],
+              r[4],
+              r[5],
+              r[Types::stack_pointer],
+              r[Types::program_counter],
+              r[Types::status]);
+  print_flags(r[Types::status]);
+  std::printf("\n");
+
+  const std::size_t ram_size = cpu.unibus.ram().size();
+  if (load_address + 0x20 < ram_size) {
+    for (std::uint16_t address = load_address;
+         address < load_address + 0x20;
+         address += 2) {
+      std::printf("%06o: %06o\n",
+                  address,
+                  cpu.unibus.read_word(address));
+    }
+  }
+}
+
+} // namespace
 
 int
-main()
+main(int argc, char** argv)
 {
+  std::uint16_t load_address = 01000;
+  std::uint16_t pc = 0;
+  bool pc_set = false;
+  std::uint64_t max_steps = 1000000;
+  bool trace = false;
+  bool dump = false;
+  const char* binary_path = nullptr;
+  const char* octal_path = nullptr;
+
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "--help" || arg == "-h") {
+      usage(argv[0]);
+      return 0;
+    }
+    if (arg == "--trace") {
+      trace = true;
+      continue;
+    }
+    if (arg == "--dump") {
+      dump = true;
+      continue;
+    }
+    if (arg == "--binary" && i + 1 < argc) {
+      binary_path = argv[++i];
+      continue;
+    }
+    if (arg == "--octal" && i + 1 < argc) {
+      octal_path = argv[++i];
+      continue;
+    }
+    if (arg == "--load" && i + 1 < argc) {
+      if (!parse_octal_arg(argv[++i], load_address)) {
+        std::fprintf(stderr, "invalid --load address\n");
+        return 1;
+      }
+      continue;
+    }
+    if (arg == "--pc" && i + 1 < argc) {
+      if (!parse_octal_arg(argv[++i], pc)) {
+        std::fprintf(stderr, "invalid --pc address\n");
+        return 1;
+      }
+      pc_set = true;
+      continue;
+    }
+    if (arg == "--steps" && i + 1 < argc) {
+      try {
+        max_steps = std::stoull(argv[++i], nullptr, 0);
+      } catch (...) {
+        std::fprintf(stderr, "invalid --steps value\n");
+        return 1;
+      }
+      continue;
+    }
+    std::fprintf(stderr, "unknown option: %s\n", arg.c_str());
+    usage(argv[0]);
+    return 1;
+  }
+
+  if ((binary_path == nullptr) == (octal_path == nullptr)) {
+    std::fprintf(stderr, "exactly one of --binary or --octal is required\n");
+    usage(argv[0]);
+    return 1;
+  }
+
+  pdp11 cpu;
+  cpu.reset();
+
+  std::string error;
+  bool loaded = false;
+  if (binary_path != nullptr) {
+    loaded = load_binary(cpu, binary_path, load_address, error);
+  } else {
+    std::ifstream input(octal_path);
+    if (!input) {
+      error = std::string("cannot open ") + octal_path;
+    } else {
+      loaded = load_octal(cpu, input, load_address, error);
+    }
+  }
+
+  if (!loaded) {
+    std::fprintf(stderr, "load failed: %s\n", error.c_str());
+    return 1;
+  }
+
+  cpu.registers[Types::program_counter] = pc_set ? pc : load_address;
+
+  std::uint64_t executed = 0;
+  while (!cpu.halted && !cpu.waiting && !cpu.faulted &&
+         executed < max_steps) {
+    if (trace) {
+      print_trace(cpu);
+    }
+    if (!cpu.step()) {
+      break;
+    }
+    ++executed;
+  }
+
+  if (dump) {
+    print_dump(cpu, load_address);
+  }
+
+  if (cpu.faulted) {
+    std::fprintf(stderr,
+                 "CPU fault at PC=%06o after %llu instructions\n",
+                 cpu.registers[Types::program_counter],
+                 static_cast<unsigned long long>(executed));
+    return 2;
+  }
+  if (cpu.waiting) {
+    std::fprintf(stderr,
+                 "CPU entered WAIT after %llu instructions\n",
+                 static_cast<unsigned long long>(executed));
+    return 2;
+  }
+  if (!cpu.halted) {
+    std::fprintf(stderr,
+                 "step limit (%llu) reached at PC=%06o\n",
+                 static_cast<unsigned long long>(max_steps),
+                 cpu.registers[Types::program_counter]);
+    return 2;
+  }
+
+  return 0;
 }

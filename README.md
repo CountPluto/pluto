@@ -1,14 +1,83 @@
 # Pluto
-Pluto is a PDP-11/20 Emulator.
+
+Pluto is a PDP-11/20 emulator written in C++.
 
 ## Goal
 
 Boot Unix v2.
 
+## Status
+
+- All implemented PDP-11/20 instruction semantics are covered by the test suite.
+- Phase 0 is complete: production CPU shell, RAM Bus, loader and CLI.
+- Devices, traps/interrupts, the I/O page and disk boot are next.
+
+## Build
+
+```sh
+cmake -S . -B build
+cmake --build build
+```
+
+## Run
+
+Octal text image:
+
+```sh
+./build/pdp1120 --octal program.oct --trace --dump
+```
+
+Raw binary image:
+
+```sh
+./build/pdp1120 --binary program.bin --load 01000 --dump
+```
+
+Options:
+
+```text
+--load ADDR    load address (octal, default 01000)
+--pc ADDR      initial PC (octal, default: load address)
+--steps N      maximum instructions (default 1000000)
+--trace        print each instruction before executing it
+--dump         dump final registers and memory
+--help         show usage
+```
+
+Octal text format:
+
+```text
+@01000
+005000        ; CLR R0
+000000        ; HALT
+```
+
+`@addr` sets the load address; words then load sequentially. `#` and `;`
+start comments.
+
+## Tests
+
+```sh
+cmake -S tests -B tests/build
+cmake --build tests/build
+./tests/build/pdp11_tests
+```
+
+Or:
+
+```sh
+ctest --test-dir tests/build --output-on-failure
+```
+
+The current suite covers all implemented instruction semantics plus CPU-level
+fetch/decode/execute integration tests. See [`tests/README.md`](tests/README.md)
+for coverage and [`llm/README.md`](llm/README.md) for findings and fixes.
+
 ## References
-1. Processor Manual - https://bitsavers.org/pdf/dec/pdp11/1120/KA11_ProcessorMan_Sep1970.pdf
-2. Processor Handbook - https://bitsavers.org/pdf/dec/pdp11/handbooks/PDP-1120_Handbook_1972.pdf
-3. Console Manual - https://bitsavers.org/pdf/dec/pdp11/1120/KY11A_ConsoleManual_Sep1970.pdf 
+
+1. Processor Manual - <https://bitsavers.org/pdf/dec/pdp11/1120/KA11_ProcessorMan_Sep1970.pdf>
+2. Processor Handbook - <https://bitsavers.org/pdf/dec/pdp11/handbooks/PDP-1120_Handbook_1972.pdf>
+3. Console Manual - <https://bitsavers.org/pdf/dec/pdp11/1120/KY11A_ConsoleManual_Sep1970.pdf>
 
 ## AI Disclosure
 
@@ -17,6 +86,7 @@ AI usage is kept very minimal.
 Usage:
 
 - Generating and Running Tests
-- Analyzing Test results
+- Analyzing Test Results
 - Finding possible bug locations from above
 - Logical Analysis
+- Phase 0 CPU/Bus/loader/CLI implementation

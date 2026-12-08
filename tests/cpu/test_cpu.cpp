@@ -1,0 +1,172 @@
+/*
+ * CPU-level integration tests for the Phase 0 machine.
+ *
+ * These exercise the production fetch/decode/execute path, not the
+ * instruction-level test descriptors used by the rest of the suite.
+ */
+#include "ka11.hpp"
+#include "loader.hpp"
+#include "test_framework.hpp"
+#include "utilities.hpp"
+
+#include <cstdint>
+#include <sstream>
+
+using namespace test;
+
+namespace {
+
+void
+put(pdp11& cpu, std::uint16_t address, std::uint16_t value)
+{
+  write_word(cpu.unibus.ram(), address, value);
+}
+
+} // namespace
+
+TEST(cpu_clr_r0_and_halt)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 005000); // CLR R0
+  put(cpu, 01002, 000000); // HALT
+  cpu.registers[Types::program_counter] = 01000;
+
+  cpu.run(10);
+
+  t.expect_eq(cpu.registers[0], 0, "R0");
+  t.expect_eq(cpu.registers[Types::program_counter], 01004, "PC");
+  t.expect_true(cpu.halted, "halted");
+}
+
+TEST(cpu_mov_add_and_halt)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 012700); // MOV #1,R0
+  put(cpu, 01002, 000001);
+  put(cpu, 01004, 060000); // ADD R0,R0
+  put(cpu, 01006, 000000); // HALT
+  cpu.registers[Types::program_counter] = 01000;
+
+  cpu.run(10);
+
+  t.expect_eq(cpu.registers[0], 2, "R0");
+  t.expect_eq(cpu.registers[Types::program_counter], 01010, "PC");
+  t.expect_true(cpu.halted, "halted");
+}
+
+TEST(cpu_branch_taken)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 005000); // CLR R0 -> Z=1
+  put(cpu, 01002, 001402); // BEQ +2 -> 01010? target 01010
+  put(cpu, 01004, 012701); // MOV #1,R1 (skipped)
+  put(cpu, 01006, 000001);
+  put(cpu, 01010, 000000); // HALT
+  cpu.registers[Types::program_counter] = 01000;
+
+  cpu.run(10);
+
+  t.expect_eq(cpu.registers[1], 0, "R1");
+  t.expect_eq(cpu.registers[Types::program_counter], 01012, "PC");
+  t.expect_true(cpu.halted, "halted");
+}
+
+TEST(cpu_jsr_and_rts)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 004537); // JSR R5,@#01010
+  put(cpu, 01002, 01010);
+  put(cpu, 01004, 000000); // HALT after return
+  put(cpu, 01006, 000000);
+  put(cpu, 01010, 000205); // RTS R5
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::stack_pointer] = 02000;
+  cpu.registers[5] = 012345;
+
+  cpu.run(20);
+
+  t.expect_eq(cpu.registers[5], 012345, "R5 restored");
+  t.expect_eq(cpu.registers[Types::stack_pointer], 02000, "SP restored");
+  t.expect_eq(cpu.registers[Types::program_counter], 01006, "PC");
+  t.expect_true(cpu.halted, "halted");
+}
+
+TEST(cpu_condition_code_dispatch)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 000241); // CLC
+  put(cpu, 01002, 000000); // HALT
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::status] = 000017; // N Z V C
+
+  cpu.run(10);
+
+  t.expect_eq(cpu.registers[Types::status], 000016, "PSW");
+  t.expect_true(cpu.halted, "halted");
+}
+
+TEST(cpu_wait_stops_run)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 000001); // WAIT
+  cpu.registers[Types::program_counter] = 01000;
+
+  const std::uint64_t executed = cpu.run(10);
+
+  t.expect_eq(executed, 0, "executed");
+  t.expect_true(cpu.waiting, "waiting");
+  t.expect_eq(cpu.registers[Types::program_counter], 01002, "PC");
+}
+
+TEST(cpu_illegal_instruction_faults)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 070000); // EIS group, illegal on the 11/20
+  cpu.registers[Types::program_counter] = 01000;
+
+  cpu.step();
+
+  t.expect_true(cpu.faulted, "faulted");
+  t.expect_true(cpu.halted, "halted");
+}
+
+TEST(cpu_step_limit)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 000777); // BR -1: branch to itself
+  cpu.registers[Types::program_counter] = 01000;
+
+  const std::uint64_t executed = cpu.run(5);
+
+  t.expect_eq(executed, 5, "executed");
+  t.expect_true(!cpu.halted, "not halted");
+  t.expect_eq(cpu.registers[Types::program_counter], 01000, "PC");
+}
+
+TEST(cpu_octal_loader)
+{
+  pdp11 cpu;
+  cpu.reset();
+  std::istringstream input("@01000\n005000\n000000\n");
+  std::string error;
+
+  const bool loaded = load_octal(cpu, input, 0, error);
+
+  t.expect_true(loaded, "loaded");
+  t.expect_eq(cpu.unibus.read_word(01000), 005000, "CLR word");
+  t.expect_eq(cpu.unibus.read_word(01002), 000000, "HALT word");
+
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.run(10);
+
+  t.expect_eq(cpu.registers[0], 0, "R0");
+  t.expect_true(cpu.halted, "halted");
+}
