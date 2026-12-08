@@ -104,10 +104,10 @@ StatusRegister::unset_trap()
 void
 StatusRegister::set_priority(int value)
 {
-  uint16_t status =
+  const uint16_t status =
     this->status_register & 0b0000'0000'0001'1111; // preserve status
-  this->status_register = 0xffff & (value << 5);
-  this->status_register = this->status_register | (0xffff & status);
+  this->status_register =
+    static_cast<uint16_t>(status | ((value & 0b111) << 5));
 }
 
 bool
@@ -213,6 +213,13 @@ Instructions::enter_trap(Types::MemoryT& memory,
                          Types::RegistersT& registers,
                          std::uint16_t vector)
 {
+  // A trap that would push the stack below address 0400 redirects to the
+  // stack-overflow trap vector. Vector 4 is allowed through so its handler
+  // can recover the stack pointer.
+  if (vector != 000004 && registers[Types::stack_pointer] < 0404) {
+    vector = 000004;
+  }
+
   registers[Types::stack_pointer] -= 2;
   write_word(memory, registers[Types::stack_pointer], registers[Types::status]);
   registers[Types::stack_pointer] -= 2;

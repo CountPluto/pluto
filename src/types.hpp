@@ -21,6 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <array>
 #include <concepts>
 #include <cstdint>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -43,6 +44,12 @@ enum Registers
 
 using RegistersT = std::array<uint16_t, 9>;
 using RamT = std::array<uint8_t, 56 * 1024>;
+
+struct Interrupt
+{
+  std::uint16_t vector;
+  std::uint8_t priority;
+};
 
 // Fixed peripherals are composed into a Bus with a compile-time tuple. There
 // is deliberately no runtime device interface: each device is a concrete type
@@ -73,9 +80,29 @@ public:
   void reset()
   {
     ram_.fill(0);
+    reset_devices();
+  }
+
+  void reset_devices()
+  {
     std::apply([](auto&... device) { (device.reset(), ...); }, devices_);
+    pending_interrupt_.reset();
     bus_error_ = false;
   }
+
+  void request_interrupt(const Interrupt interrupt) noexcept
+  {
+    if (!pending_interrupt_ || interrupt.priority > pending_interrupt_->priority) {
+      pending_interrupt_ = interrupt;
+    }
+  }
+
+  [[nodiscard]] std::optional<Interrupt> pending_interrupt() const noexcept
+  {
+    return pending_interrupt_;
+  }
+
+  void clear_interrupt() noexcept { pending_interrupt_.reset(); }
 
   [[nodiscard]] RamT& ram() noexcept { return ram_; }
   [[nodiscard]] const RamT& ram() const noexcept { return ram_; }
@@ -237,6 +264,7 @@ private:
 
   RamT ram_{};
   std::tuple<Devices...> devices_{};
+  std::optional<Interrupt> pending_interrupt_{};
   mutable bool bus_error_ = false;
 };
 

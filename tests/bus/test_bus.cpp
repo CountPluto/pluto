@@ -120,3 +120,31 @@ TEST(bus_last_ram_word_is_readable)
   t.expect_eq(bus.read_word(0157776), 012345, "last RAM word");
   t.expect_true(!bus.bus_error(), "no bus error");
 }
+
+TEST(bus_interrupt_keeps_highest_priority)
+{
+  Types::BasicBus<TestDevice> bus;
+  bus.reset();
+
+  bus.request_interrupt(Types::Interrupt{000100, 4});
+  bus.request_interrupt(Types::Interrupt{000200, 6});
+  bus.request_interrupt(Types::Interrupt{000300, 3});
+
+  const auto interrupt = bus.pending_interrupt();
+  t.expect_true(interrupt.has_value(), "interrupt pending");
+  t.expect_eq(interrupt->vector, 000200, "vector");
+  t.expect_eq(interrupt->priority, 6, "priority");
+}
+
+TEST(bus_reset_devices_preserves_ram_and_clears_interrupts)
+{
+  Types::BasicBus<TestDevice> bus;
+  bus.reset();
+  bus.write_word(01000, 012345);
+  bus.request_interrupt(Types::Interrupt{000100, 5});
+
+  bus.reset_devices();
+
+  t.expect_eq(bus.read_word(01000), 012345, "RAM preserved");
+  t.expect_true(!bus.pending_interrupt().has_value(), "interrupt cleared");
+}

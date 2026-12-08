@@ -208,6 +208,125 @@ TEST(cpu_trap_failure_faults)
   t.expect_true(cpu.halted, "halted");
 }
 
+TEST(cpu_interrupt_is_taken)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 000000); // HALT (not reached)
+  put(cpu, 000100, 03000); // interrupt vector
+  put(cpu, 000102, 000017); // vector PSW
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::stack_pointer] = 02000;
+  cpu.registers[Types::status] = 0;
+  cpu.unibus.request_interrupt(Types::Interrupt{000100, 5});
+
+  cpu.step();
+
+  t.expect_true(!cpu.faulted, "not faulted");
+  t.expect_eq(cpu.registers[Types::program_counter], 03000, "handler PC");
+  t.expect_eq(cpu.registers[Types::stack_pointer], 01774, "trap SP");
+  t.expect_eq(cpu.unibus.read_word(01774), 01000, "pushed PC");
+  t.expect_eq(cpu.unibus.read_word(01776), 0, "pushed PSW");
+  t.expect_eq(cpu.registers[Types::status], 000017, "vector PSW");
+  t.expect_true(!cpu.unibus.pending_interrupt().has_value(), "interrupt cleared");
+}
+
+TEST(cpu_interrupt_priority_is_masked)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 000000); // HALT
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::stack_pointer] = 02000;
+  cpu.registers[Types::status] = 000340; // priority 7
+  cpu.unibus.request_interrupt(Types::Interrupt{000100, 6});
+
+  cpu.step();
+
+  t.expect_true(cpu.halted, "halted");
+  t.expect_eq(cpu.registers[Types::program_counter], 01002, "PC");
+  t.expect_true(cpu.unibus.pending_interrupt().has_value(), "interrupt pending");
+}
+
+TEST(cpu_wait_wakes_on_interrupt)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 000001); // WAIT
+  put(cpu, 000100, 03000);
+  put(cpu, 000102, 000017);
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::stack_pointer] = 02000;
+  cpu.registers[Types::status] = 0;
+
+  const std::uint64_t waited = cpu.run(1);
+  t.expect_eq(waited, 0, "no interrupt yet");
+  t.expect_true(cpu.waiting, "waiting");
+
+  cpu.unibus.request_interrupt(Types::Interrupt{000100, 4});
+  const std::uint64_t woken = cpu.run(1);
+
+  t.expect_eq(woken, 1, "woken");
+  t.expect_true(!cpu.waiting, "not waiting");
+  t.expect_eq(cpu.registers[Types::program_counter], 03000, "handler PC");
+  t.expect_eq(cpu.registers[Types::stack_pointer], 01774, "trap SP");
+  t.expect_eq(cpu.unibus.read_word(01774), 01002, "pushed PC");
+}
+
+TEST(cpu_trace_trap)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 005000); // CLR R0
+  put(cpu, 000014, 03000); // trace vector
+  put(cpu, 000016, 0); // clear T in handler
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::stack_pointer] = 02000;
+  cpu.registers[Types::status] = 000020; // T
+
+  cpu.step();
+
+  t.expect_eq(cpu.registers[Types::program_counter], 03000, "trace handler");
+  t.expect_eq(cpu.registers[Types::stack_pointer], 01774, "trap SP");
+  t.expect_eq(cpu.unibus.read_word(01774), 01002, "pushed PC");
+  t.expect_eq(cpu.unibus.read_word(01776), 000024, "pushed PSW");
+  t.expect_eq(cpu.registers[Types::status], 0, "handler PSW");
+}
+
+TEST(cpu_reset_instruction_clears_interrupts)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 000005); // RESET
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::status] = 000340; // priority 7
+  cpu.unibus.request_interrupt(Types::Interrupt{000100, 5});
+
+  cpu.step();
+
+  t.expect_true(!cpu.unibus.pending_interrupt().has_value(), "interrupt cleared");
+  t.expect_eq(cpu.registers[Types::program_counter], 01002, "PC");
+}
+
+TEST(cpu_stack_overflow_redirects_trap)
+{
+  pdp11 cpu;
+  cpu.reset();
+  put(cpu, 01000, 000003); // BPT
+  put(cpu, 000004, 03000); // stack-overflow vector
+  put(cpu, 000006, 000017);
+  put(cpu, 000014, 02000); // normal BPT vector
+  cpu.registers[Types::program_counter] = 01000;
+  cpu.registers[Types::stack_pointer] = 0402; // push would cross 0400
+
+  cpu.step();
+
+  t.expect_eq(cpu.registers[Types::program_counter], 03000, "overflow vector");
+  t.expect_eq(cpu.registers[Types::stack_pointer], 0376, "trap SP");
+  t.expect_eq(cpu.unibus.read_word(0376), 01002, "pushed PC");
+  t.expect_eq(cpu.unibus.read_word(0400), 0, "pushed PSW");
+}
+
 TEST(cpu_step_limit)
 {
   pdp11 cpu;

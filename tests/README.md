@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-240 passed, 0 failed, 240 total (560 checks)
+248 passed, 0 failed, 248 total (593 checks)
 ```
 
 All covered instructions, CPU integration tests and Bus tests pass. The
@@ -157,7 +157,7 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | CLC/SEC, CLV/SEV, CLZ/SEZ, CLN/SEN | 107-108 | 8 | 8 |
 | CLVC, CCC, SCC | 107-108 | 3 | 3 |
 
-### CPU integration (Phase 0–1b)
+### CPU integration (Phase 0–1c)
 
 | Test | Covers |
 | --- | --- |
@@ -171,6 +171,12 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `cpu_bus_error_traps` | bus/odd-address trap |
 | `cpu_reserved_instruction_traps` | reserved-instruction vector 010 |
 | `cpu_trap_failure_faults` | trap stack/vector failure |
+| `cpu_interrupt_is_taken` | interrupt vector and stack frame |
+| `cpu_interrupt_priority_is_masked` | PSW priority masking |
+| `cpu_wait_wakes_on_interrupt` | WAIT wake-up |
+| `cpu_trace_trap` | T-bit trace trap |
+| `cpu_reset_instruction_clears_interrupts` | RESET device state |
+| `cpu_stack_overflow_redirects_trap` | stack-overflow vector |
 | `cpu_step_limit` | run() step limit |
 | `cpu_octal_loader` | octal loader integration |
 
@@ -184,6 +190,8 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `bus_unmapped_io_sets_error` | unmapped I/O bus error |
 | `bus_odd_word_access_sets_error` | odd-address error |
 | `bus_last_ram_word_is_readable` | RAM boundary |
+| `bus_interrupt_keeps_highest_priority` | interrupt priority queue |
+| `bus_reset_devices_preserves_ram_and_clears_interrupts` | device reset semantics |
 
 ## Condition-code reference
 

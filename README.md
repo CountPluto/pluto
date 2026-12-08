@@ -14,7 +14,9 @@ Boot Unix v2.
   bus-error detection. No virtual device interface is used.
 - Phase 1b is complete: illegal/bus errors trap through vectors and RTI
   restores state.
-- Interrupts/PSW priority, `WAIT` wake-up and concrete devices are next.
+- Phase 1c is complete: PSW priority/T, interrupt delivery, `WAIT` wake-up,
+  `RESET`, and stack-overflow redirect.
+- Concrete devices and disk boot are next.
 
 ## Build
 

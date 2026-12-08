@@ -53,9 +53,38 @@ pdp11::fault()
 }
 
 bool
+pdp11::accept_interrupt()
+{
+  const std::optional<Interrupt> interrupt = unibus.pending_interrupt();
+  if (!interrupt) {
+    return false;
+  }
+
+  const std::uint8_t current_priority =
+    static_cast<std::uint8_t>((registers[status] >> 5) & 0b111);
+  if (interrupt->priority <= current_priority) {
+    return false;
+  }
+
+  unibus.clear_interrupt();
+  waiting = false;
+  return trap(interrupt->vector);
+}
+
+bool
 pdp11::step()
 {
-  if (halted || waiting || faulted) {
+  if (halted || faulted) {
+    return false;
+  }
+
+  if (accept_interrupt()) {
+    return true;
+  }
+  if (halted || faulted) {
+    return false;
+  }
+  if (waiting) {
     return false;
   }
 
@@ -71,6 +100,12 @@ pdp11::step()
     unibus.clear_bus_error();
     return trap(trap_vector);
   }
+
+  if (executed && !halted && !waiting && !faulted &&
+      (registers[status] & 0b1'0000) != 0) {
+    return trap(trace_vector);
+  }
+
   return executed;
 }
 
@@ -79,7 +114,7 @@ pdp11::run(std::uint64_t max_steps)
 {
   std::uint64_t executed = 0;
 
-  while (!halted && !waiting && !faulted && executed < max_steps) {
+  while (!halted && !faulted && executed < max_steps) {
     if (!step()) {
       break;
     }
@@ -118,6 +153,7 @@ pdp11::execute(std::uint16_t word)
       return true;
     }
     case 000005: // RESET
+      unibus.reset_devices();
       return true;
     case 000006: // RTT is not part of the PDP-11/20 instruction set
       return trap(reserved_vector);

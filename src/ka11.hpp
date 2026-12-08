@@ -38,6 +38,7 @@ struct pdp11
 
   static constexpr std::uint16_t trap_vector = 000004;
   static constexpr std::uint16_t reserved_vector = 000010;
+  static constexpr std::uint16_t trace_vector = 000014;
 
   void reset();
   bool step();
@@ -45,6 +46,7 @@ struct pdp11
 
 private:
   bool execute(std::uint16_t instruction_word);
+  bool accept_interrupt();
   bool trap(std::uint16_t vector);
   bool fault();
 };
