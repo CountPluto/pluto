@@ -65,7 +65,7 @@ Options:
 ```text
 --load ADDR       load address (octal, default 01000)
 --pc ADDR         initial PC (octal, default: load address)
---steps N         maximum instructions (default 1000000)
+--steps N         maximum instructions (0 = unlimited, default)
 --rf-image FILE   attach an RF11/RS11 disk image
 --boot-rf         bootstrap from the RF image
 --trace           print each instruction before executing it

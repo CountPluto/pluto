@@ -60,7 +60,7 @@ usage(const char* program)
     "usage: %s (--binary FILE | --octal FILE) [options]\n"
     "  --load ADDR    load address (octal, default 01000)\n"
     "  --pc ADDR      initial PC (octal, default: load address)\n"
-    "  --steps N      maximum instructions (default 1000000)\n"
+    "  --steps N      maximum instructions (0 = unlimited, default)\n"
     "  --rf-image F   attach an RF11/RS11 raw disk image\n"
     "  --boot-rf      bootstrap from the RF image (track 120 -> 054000)\n"
     "  --trace        print each instruction before executing it\n"
@@ -152,7 +152,7 @@ main(int argc, char** argv)
   std::uint16_t load_address = 01000;
   std::uint16_t pc = 0;
   bool pc_set = false;
-  std::uint64_t max_steps = 1000000;
+  std::uint64_t max_steps = 0; // 0 = unlimited
   bool trace = false;
   bool trace_io = false;
   bool history = false;
@@ -370,7 +370,7 @@ main(int argc, char** argv)
 
   std::uint64_t executed = 0;
   while (!cpu.halted && !cpu.faulted && !cpu.stopped &&
-         executed < max_steps) {
+         (max_steps == 0 || executed < max_steps)) {
     if (trace) {
       print_trace(cpu);
     }
