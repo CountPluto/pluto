@@ -81,8 +81,8 @@ TEST(kl11_reader_interrupt)
 
   const auto interrupt = bus.pending_interrupt();
   t.expect_true(interrupt.has_value(), "reader interrupt");
-  t.expect_eq(interrupt->vector, 000060, "reader vector");
-  t.expect_eq(interrupt->priority, 4, "reader priority");
+  t.expect_eq(interrupt->interrupt.vector, 000060, "reader vector");
+  t.expect_eq(interrupt->interrupt.priority, 4, "reader priority");
 
   (void)bus.read_word(0177562);
 
@@ -99,6 +99,6 @@ TEST(kl11_punch_interrupt)
   const auto interrupt = bus.pending_interrupt();
 
   t.expect_true(interrupt.has_value(), "punch interrupt");
-  t.expect_eq(interrupt->vector, 000064, "punch vector");
-  t.expect_eq(interrupt->priority, 4, "punch priority");
+  t.expect_eq(interrupt->interrupt.vector, 000064, "punch vector");
+  t.expect_eq(interrupt->interrupt.priority, 4, "punch priority");
 }

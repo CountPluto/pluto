@@ -109,8 +109,8 @@ TEST(rf11_interrupt_and_dcs_read_acknowledges)
 
   const auto interrupt = bus.pending_interrupt();
   t.expect_true(interrupt.has_value(), "interrupt");
-  t.expect_eq(interrupt->vector, 0000204, "vector");
-  t.expect_eq(interrupt->priority, 5, "priority");
+  t.expect_eq(interrupt->interrupt.vector, 0000204, "vector");
+  t.expect_eq(interrupt->interrupt.priority, 5, "priority");
 
   (void)bus.read_word(RF_DCS);
   t.expect_true(!bus.pending_interrupt().has_value(), "acknowledged");

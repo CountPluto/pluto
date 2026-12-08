@@ -139,8 +139,8 @@ TEST(bus_interrupt_keeps_highest_priority)
 
   const auto interrupt = bus.pending_interrupt();
   t.expect_true(interrupt.has_value(), "interrupt pending");
-  t.expect_eq(interrupt->vector, 000200, "vector");
-  t.expect_eq(interrupt->priority, 6, "priority");
+  t.expect_eq(interrupt->interrupt.vector, 000200, "vector");
+  t.expect_eq(interrupt->interrupt.priority, 6, "priority");
 }
 
 TEST(bus_reset_devices_preserves_ram_and_clears_interrupts)
