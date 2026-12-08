@@ -66,6 +66,8 @@ public:
     return std::nullopt;
   }
 
+  void acknowledge_interrupt() noexcept { monitor_ = false; }
+
   [[nodiscard]] std::uint16_t read_word(const std::uint16_t offset) const
   {
     if (offset != 0) {

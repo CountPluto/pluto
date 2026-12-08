@@ -67,6 +67,7 @@ pdp11::accept_interrupt()
   }
 
   unibus.clear_interrupt();
+  unibus.acknowledge_interrupt();
   waiting = false;
   return trap(interrupt->vector);
 }

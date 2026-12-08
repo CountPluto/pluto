@@ -40,6 +40,9 @@ TEST(kw11l_interrupt)
   t.expect_eq(interrupt->vector, 0000100, "vector");
   t.expect_eq(interrupt->priority, 6, "priority");
 
+  bus.acknowledge_interrupt();
+  t.expect_true(!bus.pending_interrupt().has_value(), "acknowledged");
+
   bus.write_word(0177546, 0);
   t.expect_true(!bus.pending_interrupt().has_value(), "cleared");
 }

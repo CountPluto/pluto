@@ -128,6 +128,17 @@ public:
 
   void clear_interrupt() noexcept { pending_interrupt_.reset(); }
 
+  void acknowledge_interrupt()
+  {
+    const auto acknowledge = [](auto& device) {
+      if constexpr (requires { device.acknowledge_interrupt(); }) {
+        device.acknowledge_interrupt();
+      }
+    };
+    std::apply([&acknowledge](auto&... device) { (acknowledge(device), ...); },
+               devices_);
+  }
+
   template<class Device>
   [[nodiscard]] Device& device() noexcept
   {

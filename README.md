@@ -22,8 +22,9 @@ Boot Unix v2.
   register and `--boot-rf` bootstrap.
 - KW11-L line clock is implemented, including WAIT wake-up.
 - PSW writes at `177776` and CMPB byte compare were added for the RF kernel.
-- The warm UNIX kernel now gets past those points but still stalls in a later
-  clock-handler loop; no login prompt yet.
+- The warm UNIX kernel now matches SIMH through the clock handler after
+  interrupt-ack fixes, but still stalls in a later software delay/memory-init
+  loop; no login prompt yet.
 - Next: continue boot debugging, then the graphical console.
 
 ## Build
