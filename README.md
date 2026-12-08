@@ -17,7 +17,7 @@ Boot Unix v2.
 - Phase 1c is complete: PSW priority/T, interrupt delivery, `WAIT` wake-up,
   `RESET`, and stack-overflow redirect.
 - Phase 2 terminal backend is complete: KL11 console with host terminal I/O and
-  reader/punch interrupts. The graphical console remains.
+  reader/punch interrupts.
 - RF11/RS11 disk foundation is in place: image loading, DMA, interrupts, switch
   register and `--boot-rf` bootstrap.
 - KW11-L line clock is implemented, including WAIT wake-up.
@@ -29,19 +29,114 @@ Boot Unix v2.
   running `ls` works.
 - CPU debug facilities (stop-at, watchpoints, I/O tracing, PC history, scoped
   dumps) are available.
-- Next: graphical console/front-end work.
+- The Qt graphical console includes a CRT startup animation, CRT effects,
+  scrollback, machine/image identity, pause state and smooth full-speed mode.
+- Next: richer debug instrumentation and packaging.
+
+## Dependencies
+
+### Required
+
+- Linux (the CLI terminal backend uses POSIX `poll`, `read` and `unistd`)
+- A C++26-capable compiler, tested with GCC 16
+- CMake 3.20 or newer
+- POSIX threads support
+
+### Optional
+
+- **Qt 6 Widgets** for the graphical frontend, tested with Qt 6.12.1
+  (`qt6-base-dev` on Debian/Ubuntu, `qt6-qtbase-devel` on Fedora, `qt6-base`
+  on Arch). The CLI builds and runs without Qt.
+- A monospace font, preferably Noto Sans Mono or DejaVu Sans Mono, for the GUI
+  console.
+- Python 3 with `pty` support for the optional pty-driven userland test harness.
+
+The Unix v2 RF11 image is runtime data, not a build dependency.
+
+### Package examples
+
+Debian/Ubuntu:
+
+```sh
+sudo apt install build-essential cmake qt6-base-dev
+```
+
+Fedora:
+
+```sh
+sudo dnf install gcc-c++ cmake qt6-qtbase-devel
+```
+
+Arch:
+
+```sh
+sudo pacman -S base-devel cmake qt6-base
+```
 
 ## Build
 
 ```sh
 cmake -S . -B build
-cmake --build build
+cmake --build build --parallel
+```
+
+The default configuration is `Release`. To choose a configuration explicitly:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+```
+
+For a debug build:
+
+```sh
+cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-debug --parallel
+```
+
+The Qt GUI target is built by default when Qt 6 Widgets is found. To build only
+the CLI:
+
+```sh
+cmake -S . -B build -DPLUTO_BUILD_GUI=OFF
+cmake --build build --parallel
+```
+
+Build outputs:
+
+- `build/pdp1120` — command-line emulator
+- `build/pdp1120-gui` — Qt graphical console, when Qt 6 is available
+
+Quick checks:
+
+```sh
+./build/pdp1120 --help
+./build/pdp1120-gui --help
 ```
 
 ## Roadmap
 
 See [ROADMAP.md](ROADMAP.md) for completed work, milestones and the remaining
 backlog.
+
+## Getting the disk image
+
+The Unix v2 boot image is not checked into this repository. The reference image
+used during development is:
+
+```text
+.cache/research-unix-v2-beta/s1s2unix_rf.img
+```
+
+It comes from the Research UNIX V2 Beta image set:
+
+```sh
+mkdir -p .cache
+git clone https://github.com/TheBrokenPipe/Research-UNIX-V2-Beta \
+  .cache/research-unix-v2-beta
+```
+
+The `.cache/` directory is ignored by git.
 
 ## Run Unix v2
 
@@ -59,6 +154,12 @@ Qt GUI:
 ./build/pdp1120-gui \
   --rf-image .cache/research-unix-v2-beta/s1s2unix_rf.img
 ```
+
+At `login:` use `root`; the password is `root`.
+
+The GUI needs a working `DISPLAY` or Wayland session. If Qt was not found at
+configure time, `pdp1120-gui` will not exist; use the CLI or install Qt 6
+Widgets and reconfigure.
 
 The GUI starts with a skippable CRT boot animation and advanced CRT effects
 (phosphor glow, scanlines, rolling refresh band, vignette, flicker, speckle and
@@ -100,8 +201,6 @@ Console history controls:
 - Ctrl+Home: oldest history
 - Ctrl+End: return to live output
 - typing returns the view to live output automatically
-
-At `login:` use `root`; the password is `root`.
 
 Octal text image:
 
