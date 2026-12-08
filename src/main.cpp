@@ -378,7 +378,13 @@ main(int argc, char** argv)
     // WAIT is an idle state: advance devices and accept wake-up interrupts,
     // but do not consume the instruction budget while the console is idle.
     if (cpu.waiting) {
-      (void)cpu.step();
+      // Advance enough idle steps to reach the next clock tick, then yield
+      // briefly. This keeps boot/login responsive without consuming the
+      // instruction budget.
+      constexpr int idle_batch = 1024;
+      for (int i = 0; i < idle_batch && cpu.waiting; ++i) {
+        (void)cpu.step();
+      }
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
       continue;
     }
