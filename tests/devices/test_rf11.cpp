@@ -112,7 +112,7 @@ TEST(rf11_interrupt_and_dcs_read_acknowledges)
   t.expect_eq(interrupt->interrupt.vector, 0000204, "vector");
   t.expect_eq(interrupt->interrupt.priority, 5, "priority");
 
-  (void)bus.read_word(RF_DCS);
+  bus.acknowledge_interrupt(interrupt->source);
   t.expect_true(!bus.pending_interrupt().has_value(), "acknowledged");
 }
 

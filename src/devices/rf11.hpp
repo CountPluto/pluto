@@ -70,7 +70,6 @@ public:
   {
     switch (offset) {
       case 0:
-        interrupt_pending_ = false;
         return status();
       case 2:
         return wc_;
@@ -203,11 +202,18 @@ private:
       return;
     }
 
+    const bool old_interrupt_enable = interrupt_enable_;
+    if ((value & 0x0040) == 0) {
+      interrupt_pending_ = false;
+    } else if (ready_ && !old_interrupt_enable) {
+      interrupt_pending_ = true;
+    }
+
     interrupt_enable_ = (value & 0x0040) != 0;
     xm_ = static_cast<std::uint8_t>((value >> 4) & 3U);
     maintenance_ = (value & 0x0008) != 0;
     function_ = static_cast<std::uint8_t>((value >> 1) & 3U);
-    if ((value & 0x0001) != 0) { // GO
+    if ((value & 0x0001) != 0 && ready_ && function_ != 0) { // GO
       execute();
     }
   }
