@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "bus_access.hpp"
 #include "devices/kl11.hpp"
+#include "devices/kw11l.hpp"
 #include "devices/rf11.hpp"
 #include "devices/switch_register.hpp"
 #include "interrupt.hpp"
@@ -330,7 +331,7 @@ private:
 };
 
 // Production bus. The fixed device tuple is the complete attached device set.
-using Bus = BasicBus<Devices::KL11, Devices::RF11, Devices::SwitchRegister>;
+using Bus = BasicBus<Devices::KL11, Devices::KW11L, Devices::RF11, Devices::SwitchRegister>;
 using MemoryT = Bus;
 
 } // namespace Types

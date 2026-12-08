@@ -19,9 +19,11 @@ Boot Unix v2.
 - Phase 2 terminal backend is complete: KL11 console with host terminal I/O and
   reader/punch interrupts. The graphical console remains.
 - RF11/RS11 disk foundation is in place: image loading, DMA, interrupts, switch
-  register and `--boot-rf` bootstrap. The warm UNIX kernel starts but stalls in
-  early initialization.
-- Next: finish boot debugging, then KW11-L clock and graphical console.
+  register and `--boot-rf` bootstrap.
+- KW11-L line clock is implemented, including WAIT wake-up.
+- The warm UNIX kernel still stalls in early clock/init code; no login prompt
+  yet.
+- Next: continue boot debugging, then the graphical console.
 
 ## Build
 

@@ -283,12 +283,15 @@ main(int argc, char** argv)
   cpu.unibus.device<Devices::KL11>().attach(terminal_input, terminal_output);
 
   std::uint64_t executed = 0;
-  while (!cpu.halted && !cpu.waiting && !cpu.faulted &&
-         executed < max_steps) {
+  while (!cpu.halted && !cpu.faulted && executed < max_steps) {
     if (trace) {
       print_trace(cpu);
     }
     if (!cpu.step()) {
+      if (cpu.waiting) {
+        ++executed; // waiting ticks also count against the step limit
+        continue;
+      }
       break;
     }
     ++executed;

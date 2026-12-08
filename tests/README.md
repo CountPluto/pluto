@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-261 passed, 0 failed, 261 total (628 checks)
+263 passed, 0 failed, 263 total (635 checks)
 ```
 
 All covered instructions, CPU integration tests and Bus tests pass. The
@@ -197,7 +197,7 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `bus_interrupt_keeps_highest_priority` | interrupt priority queue |
 | `bus_reset_devices_preserves_ram_and_clears_interrupts` | device reset semantics |
 
-### Devices (Phase 2)
+### Devices (Phase 2–4)
 
 | Test | Covers |
 | --- | --- |
@@ -212,6 +212,8 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `rf11_interrupt_and_dcs_read_acknowledges` | RF11 vector 204/BR5 |
 | `rf11_boot_block_address` | RF11 track 120 boot mapping |
 | `switch_register_reads_value` | console switch register 177570 |
+| `kw11l_monitor_sets_and_clears` | line-clock monitor bit |
+| `kw11l_interrupt` | line-clock vector 100/BR6 |
 
 ## Condition-code reference
 
@@ -238,7 +240,7 @@ Branch conditions follow the handbook pages 69-88.
 
 ## Test findings
 
-All 261 tests pass. The main issues found and fixed while building this suite
+All 263 tests pass. The main issues found and fixed while building this suite
 were:
 
 - register writes falling through into memory location 0;
