@@ -47,6 +47,7 @@ TEST(kw11l_interrupt)
   t.expect_true(!bus.pending_interrupt().has_value(), "cleared");
 }
 
+
 TEST(interrupt_ack_clears_only_selected_source)
 {
   Types::Bus bus;

@@ -135,3 +135,27 @@ TEST(rf11_boot_block_address)
   t.expect_eq(bus.read_word(054000), 077777, "boot word");
   t.expect_eq(bus.read_word(RF_WC), 0, "boot WC");
 }
+
+TEST(rf11_acknowledge_clears_only_rf11_source)
+{
+  Types::Bus bus;
+  bus.reset();
+  auto& rf = bus.device<Devices::RF11>();
+  rf.set_image(std::vector<std::uint8_t>(524288, 0));
+
+  bus.request_interrupt(Types::Interrupt{0000200, 4});
+  bus.write_word(RF_CMA, 01000);
+  bus.write_word(RF_WC, 0177777);
+  bus.write_word(RF_DCS, 000105); // IE + READ + GO
+
+  const auto rf_request = bus.pending_interrupt();
+  t.expect_true(rf_request.has_value(), "rf request");
+  t.expect_eq(rf_request->interrupt.priority, 5, "rf priority");
+  t.expect_eq(rf_request->source, 3, "rf source");
+
+  bus.acknowledge_interrupt(rf_request->source);
+
+  const auto manual = bus.pending_interrupt();
+  t.expect_true(manual.has_value(), "manual survives");
+  t.expect_eq(manual->source, 0, "manual source");
+}
