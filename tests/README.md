@@ -7,7 +7,7 @@ unimplemented.
 Coverage includes:
 
 - all single-operand instructions;
-- double-operand MOV/MOVB, ADD, SUB, CMP, BIS/BISB, BIT/BITB, BIC/BICB;
+- double-operand MOV/MOVB, ADD, SUB, CMP/CMPB, BIS/BISB, BIT/BITB, BIC/BICB;
 - all conditional and unconditional branches;
 - JMP, JSR, RTS, RTI;
 - EMT, TRAP, BPT and IOT traps;
@@ -41,10 +41,10 @@ expected values.
 ## Current result
 
 ```text
-263 passed, 0 failed, 263 total (635 checks)
+265 passed, 0 failed, 265 total (637 checks)
 ```
 
-All covered instructions, CPU integration tests and Bus tests pass. The
+All covered instructions, CPU integration tests, Bus and device tests pass. The
 findings and fixes from the test-driven work are consolidated in
 [`llm/README.md`](../llm/README.md).
 
@@ -97,7 +97,7 @@ tests/
     │   ├── multiple_precision/   ADC, SBC
     │   ├── shift_rotate/         ASL, ASR, ROL, ROR
     │   └── byte_swap/            SWAB
-    ├── double_operand/           MOV, ADD, SUB, CMP, BIS/BIT/BIC
+    ├── double_operand/           MOV, ADD, SUB, CMP/CMPB, BIS/BIT/BIC
     ├── branches/                 BR, BEQ, BNE, BMI, BPL, BCS, BCC,
     │                             BVS, BVC, BLT, BGE, BLE, BGT, BHI, BLOS
     └── control/
@@ -132,7 +132,7 @@ and `reset.cpp`.
 | MOV/MOVB | 59-60 | 8 | 8 | register, immediate, byte sign-extension, memory-to-memory, both autoincrement |
 | ADD | 61 | 6 | 6 | carry-out cases pass |
 | SUB | 62 | 6 | 6 | borrow cases pass |
-| CMP | 63 | 6 | 6 | borrow cases pass; CMPB does not exist on the 11/20 |
+| CMP/CMPB | 63 | 8 | 8 | word and byte borrow/overflow cases pass |
 | BIS/BISB, BIT/BITB, BIC/BICB | 65-67 | 8 | 8 | C unaffected, V cleared, byte forms |
 
 ### Branches
@@ -240,7 +240,7 @@ Branch conditions follow the handbook pages 69-88.
 
 ## Test findings
 
-All 263 tests pass. The main issues found and fixed while building this suite
+All 265 tests pass. The main issues found and fixed while building this suite
 were:
 
 - register writes falling through into memory location 0;
@@ -261,6 +261,5 @@ The consolidated write-up, including handbook page references, is in
 
 - `WAIT`, `HALT`, `RESET`: 11/20 instructions, but unimplemented because they
   need the console layer.
-- `CMPB`: does not exist on the PDP-11/20; CMP is word-only.
 - `ADDB`, `SUBB`: do not exist on the PDP-11/20; ADD and SUB are word-only.
 - `RTT`, `MARK`, `MFPI`, `MTPI`, `SPL`: PDP-11/45 instructions, not PDP-11/20.

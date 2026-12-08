@@ -302,6 +302,7 @@ pdp11::execute(std::uint16_t word)
         Instructions::mov(unibus, registers, instruction);
         return true;
       case 002:
+      case 012:
         Instructions::cmp(unibus, registers, instruction);
         return true;
       case 003:

@@ -53,14 +53,27 @@ Instructions::cmp(Types::MemoryT& memory,
 {
   DoubleOperand operands =
     fetch_double_operands(memory, registers, instruction, true);
-  assert(operands.is_byte == false);
-  uint16_t source = operands.source_value;
-  uint16_t destination = operands.destination_value;
-  uint32_t difference = source - destination;
+  StatusRegister status(registers[Registers::status]);
 
-  set_status(StatusRegister(registers[Registers::status]),
-             difference,
-             source,
-             destination,
-             false);
+  if (operands.is_byte) {
+    const uint8_t source = static_cast<uint8_t>(operands.source_value);
+    const uint8_t destination =
+      static_cast<uint8_t>(operands.destination_value);
+    const uint8_t difference =
+      static_cast<uint8_t>(source - destination);
+
+    status.set_negative_zero(difference, true);
+    source < destination ? status.set_carry() : status.unset_carry();
+
+    const bool overflow =
+      ((source ^ destination) & (source ^ difference) & 0x80) != 0;
+    overflow ? status.set_overflow() : status.unset_overflow();
+    return;
+  }
+
+  const uint16_t source = operands.source_value;
+  const uint16_t destination = operands.destination_value;
+  const uint32_t difference = source - destination;
+
+  set_status(status, difference, source, destination, false);
 }

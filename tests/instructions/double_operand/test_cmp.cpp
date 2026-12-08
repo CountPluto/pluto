@@ -1,5 +1,5 @@
 /*
- * CMP tests (word form; CMPB is not implemented in the current source).
+ * CMP/CMPB tests.
  *
  * Handbook page 63:
  *   flags from (src) - (dst), operands are not modified.
@@ -79,4 +79,26 @@ TEST(cmp_word_memory_source)
   t.expect_reg(0, 10);
   t.expect_reg(1, DATA);
   t.expect_flags(flag::n | flag::c);
+}
+
+TEST(cmp_byte_source_less_sets_borrow)
+{
+  t.reset();
+  t.reg(0) = 1;
+  t.reg(1) = 2;
+
+  t.execute_double<op::CmpB, true>(Register, 0, Register, 1);
+
+  t.expect_flags(flag::n | flag::c);
+}
+
+TEST(cmp_byte_overflow)
+{
+  t.reset();
+  t.reg(0) = 0000200; // -128 in the low byte
+  t.reg(1) = 1;
+
+  t.execute_double<op::CmpB, true>(Register, 0, Register, 1);
+
+  t.expect_flags(flag::v);
 }

@@ -211,6 +211,7 @@ using Mov = DoubleOperandInstruction<&Instructions::mov, 001>;
 using Add = DoubleOperandInstruction<&Instructions::add, 006>;
 using Sub = DoubleOperandInstruction<&Instructions::sub, 016>;
 using Cmp = DoubleOperandInstruction<&Instructions::cmp, 002>;
+using CmpB = DoubleOperandInstruction<&Instructions::cmp, 012>;
 using Bis = DoubleOperandInstruction<&Instructions::bis, 005>;
 using Bit = DoubleOperandInstruction<&Instructions::bit, 003>;
 using Bic = DoubleOperandInstruction<&Instructions::bic, 004>;
@@ -353,9 +354,8 @@ public:
                  std::uint8_t destination_reg,
                  Trailing... trailing)
   {
-    static_assert(!IsByte ||
-                    (Op::opcode != 006 && Op::opcode != 016 && Op::opcode != 002),
-                  "ADD/SUB/CMP byte forms are not implemented");
+    static_assert(!IsByte || (Op::opcode != 006 && Op::opcode != 016),
+                  "ADD/SUB byte forms are not implemented");
 
     const std::uint16_t word = encode_double(Op::opcode,
                                              source_mode,
