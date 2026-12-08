@@ -243,6 +243,14 @@ MainWindow::build_ui()
   connect(crt_action, &QAction::toggled, this, [this](const bool enabled) {
     console_->set_crt_effects(enabled);
   });
+  auto* smooth_action = toolbar->addAction(QStringLiteral("Smooth"));
+  smooth_action->setCheckable(true);
+  smooth_action->setChecked(true);
+  smooth_action->setToolTip(
+    QStringLiteral("Run at full speed with larger CPU slices"));
+  connect(smooth_action, &QAction::toggled, this, [this](const bool enabled) {
+    set_smooth(enabled);
+  });
   connect(run_action, &QAction::triggered, this, [this] {
     set_running(!running_.load());
   });
@@ -310,6 +318,12 @@ MainWindow::set_running(const bool running)
 }
 
 void
+MainWindow::set_smooth(const bool smooth)
+{
+  smooth_.store(smooth);
+}
+
+void
 MainWindow::worker_loop(const std::stop_token stop)
 {
   using clock = std::chrono::steady_clock;
@@ -320,11 +334,12 @@ MainWindow::worker_loop(const std::stop_token stop)
     }
 
     std::uint64_t completed = 0;
+    const bool full_speed = smooth_.load();
+    const auto slice = std::chrono::milliseconds(full_speed ? 8 : 2);
     const auto start = clock::now();
     {
       const std::scoped_lock lock(machine_mutex_);
-      while (clock::now() - start < std::chrono::milliseconds(2) &&
-             !cpu_.faulted && !cpu_.halted) {
+      while (clock::now() - start < slice && !cpu_.faulted && !cpu_.halted) {
         if (cpu_.waiting) {
           for (int i = 0; i < 1024 && cpu_.waiting; ++i) {
             (void)cpu_.step();
@@ -339,7 +354,11 @@ MainWindow::worker_loop(const std::stop_token stop)
     if (completed != 0) {
       executed_.fetch_add(completed, std::memory_order_relaxed);
     }
-    std::this_thread::yield();
+    if (full_speed) {
+      std::this_thread::yield();
+    } else {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
   }
 }
 

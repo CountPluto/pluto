@@ -74,6 +74,12 @@ Useful automation options:
 --type TEXT
 ```
 
+GUI full-speed mode:
+
+- The **Smooth** toolbar toggle is enabled by default and gives the CPU larger
+  full-speed execution slices.
+- Disabling it falls back to smaller slices with idle throttling.
+
 Console history controls:
 
 - mouse wheel: scroll 3 lines
@@ -102,6 +108,7 @@ Options:
 --load ADDR       load address (octal, default 01000)
 --pc ADDR         initial PC (octal, default: load address)
 --steps N         maximum instructions (0 = unlimited, default)
+--smooth          full-speed execution; no idle WAIT throttling
 --rf-image FILE   attach an RF11/RS11 disk image
 --boot-rf         bootstrap from the RF image
 --trace           print each instruction before executing it

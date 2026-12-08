@@ -79,6 +79,8 @@ it remains unit-testable. Add `QOpenGLWidget`/shader effects only if the
 - Login and shell input verified headlessly.
 - Skippable CRT startup animation: power-on beam, PLUTO title, device
   diagnostics, progress bar and fade into the guest console.
+- Smooth full-speed mode in both frontends: CLI `--smooth` and the GUI
+  **Smooth** toolbar toggle (default on).
 - Console scrollback with a styled vertical scrollbar, mouse-wheel and
   PageUp/PageDown navigation, Ctrl+Home/Ctrl+End, history offset indicator,
   and automatic return to live output when typing.

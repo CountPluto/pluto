@@ -38,6 +38,7 @@ private:
   void build_ui();
   void boot();
   void set_running(bool running);
+  void set_smooth(bool smooth);
   void worker_loop(std::stop_token stop);
   void ui_tick();
   void step_once();
@@ -60,6 +61,7 @@ private:
   std::jthread worker_;
 
   std::atomic<bool> running_{ true };
+  std::atomic<bool> smooth_{ true };
   std::atomic<std::uint64_t> executed_{ 0 };
   bool console_dirty_ = false;
   std::uint64_t console_bytes_ = 0;

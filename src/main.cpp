@@ -62,6 +62,7 @@ usage(const char* program)
     "  --load ADDR    load address (octal, default 01000)\n"
     "  --pc ADDR      initial PC (octal, default: load address)\n"
     "  --steps N      maximum instructions (0 = unlimited, default)\n"
+    "  --smooth       full-speed execution; no idle WAIT throttling\n"
     "  --rf-image F   attach an RF11/RS11 raw disk image\n"
     "  --boot-rf      bootstrap from the RF image (track 120 -> 054000)\n"
     "  --trace        print each instruction before executing it\n"
@@ -157,6 +158,7 @@ main(int argc, char** argv)
   bool trace = false;
   bool trace_io = false;
   bool history = false;
+  bool smooth = false;
   bool dump = false;
   bool boot_rf = false;
   bool stop_set = false;
@@ -190,6 +192,10 @@ main(int argc, char** argv)
     }
     if (arg == "--history") {
       history = true;
+      continue;
+    }
+    if (arg == "--smooth" || arg == "--full-speed") {
+      smooth = true;
       continue;
     }
     if (arg == "--stop-at" && i + 1 < argc) {
@@ -364,9 +370,13 @@ main(int argc, char** argv)
     // WAIT is an idle state: advance devices and accept wake-up interrupts,
     // but do not consume the instruction budget while the console is idle.
     if (cpu.waiting) {
-      // Advance enough idle steps to reach the next clock tick, then yield
-      // briefly. This keeps boot/login responsive without consuming the
-      // instruction budget.
+      if (smooth) {
+        // Full-speed mode: advance devices and wake-up interrupts without
+        // artificial idle throttling.
+        (void)cpu.step();
+        continue;
+      }
+      // Normal mode advances idle steps in a batch and yields between batches.
       constexpr int idle_batch = 1024;
       for (int i = 0; i < idle_batch && cpu.waiting; ++i) {
         (void)cpu.step();
