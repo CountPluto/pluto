@@ -94,6 +94,21 @@ cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-debug --parallel
 ```
 
+For an older x86-64 CPU, force the baseline ISA instead of allowing
+host-specific vectorization:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG -march=x86-64 -mtune=generic"
+cmake --build build --parallel
+```
+
+Qt 6 Widgets must be installed for the GUI target. On Arch:
+
+```sh
+sudo pacman -S --needed base-devel cmake qt6-base
+```
+
 The Qt GUI target is built by default when Qt 6 Widgets is found. To build only
 the CLI:
 
