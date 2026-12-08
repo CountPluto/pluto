@@ -83,6 +83,8 @@ it remains unit-testable. Add `QOpenGLWidget`/shader effects only if the
   **Smooth ON/OFF** toolbar toggle (default on).
 - Pause indication: toolbar changes to **Run**, identity lamp shows `● PAUSED`,
   and the console displays a prominent `PAUSED` badge.
+- Idle/activity indication: normal kernel `WAIT` is shown as `● IDLE`; console
+  input briefly shows `● ACTIVE`; fault/halt states are red.
 - Console scrollback with a styled vertical scrollbar, mouse-wheel and
   PageUp/PageDown navigation, Ctrl+Home/Ctrl+End, history offset indicator,
   and automatic return to live output when typing.

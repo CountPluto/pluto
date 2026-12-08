@@ -87,6 +87,9 @@ GUI full-speed mode:
 When paused, the toolbar reads **Run**, the identity lamp turns amber
 `● PAUSED`, and the console shows a `PAUSED` badge.
 
+Normal Unix idle state is shown as `● IDLE`, not `WAIT`. Typing briefly switches
+the indicator to `● ACTIVE`; faults and halts remain red.
+
 Console history controls:
 
 - mouse wheel: scroll 3 lines

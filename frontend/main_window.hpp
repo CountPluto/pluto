@@ -58,6 +58,7 @@ private:
 
   std::mutex machine_mutex_;
   std::mutex input_mutex_;
+  QElapsedTimer input_activity_timer_;
   std::mutex output_mutex_;
   std::deque<std::uint8_t> input_queue_;
   std::deque<std::uint8_t> output_queue_;
