@@ -18,7 +18,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef ICE_PDP_TYPES_H
 #define ICE_PDP_TYPES_H
 
+#include "bus_access.hpp"
 #include "devices/kl11.hpp"
+#include "devices/rf11.hpp"
+#include "devices/switch_register.hpp"
 #include "interrupt.hpp"
 
 #include <array>
@@ -75,7 +78,11 @@ class BasicBus
 public:
   static constexpr std::uint16_t io_base = 0160000;
 
-  BasicBus() = default;
+  BasicBus()
+  {
+    std::apply([this](auto&... device) { (attach_device(device), ...); },
+               devices_);
+  }
 
   void reset()
   {
@@ -242,6 +249,32 @@ public:
   }
 
 private:
+  template<class Device>
+  void attach_device(Device& device)
+  {
+    if constexpr (requires { device.attach_bus(BusAccess{}); }) {
+      device.attach_bus(make_bus_access());
+    }
+  }
+
+  [[nodiscard]] BusAccess make_bus_access() noexcept
+  {
+    return BusAccess{ this, &BasicBus::read_callback, &BasicBus::write_callback };
+  }
+
+  [[nodiscard]] static std::uint16_t read_callback(const void* context,
+                                                   const std::uint16_t address)
+  {
+    return static_cast<const BasicBus*>(context)->read_word(address);
+  }
+
+  static void write_callback(void* context,
+                             const std::uint16_t address,
+                             const std::uint16_t value)
+  {
+    static_cast<BasicBus*>(context)->write_word(address, value);
+  }
+
   template<class Function>
   [[nodiscard]] bool visit_io_read(const std::uint16_t address,
                                    Function function) const
@@ -297,7 +330,7 @@ private:
 };
 
 // Production bus. The fixed device tuple is the complete attached device set.
-using Bus = BasicBus<Devices::KL11>;
+using Bus = BasicBus<Devices::KL11, Devices::RF11, Devices::SwitchRegister>;
 using MemoryT = Bus;
 
 } // namespace Types

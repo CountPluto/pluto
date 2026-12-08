@@ -26,6 +26,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <poll.h>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 namespace {
 
@@ -58,6 +59,8 @@ usage(const char* program)
     "  --load ADDR    load address (octal, default 01000)\n"
     "  --pc ADDR      initial PC (octal, default: load address)\n"
     "  --steps N      maximum instructions (default 1000000)\n"
+    "  --rf-image F   attach an RF11/RS11 raw disk image\n"
+    "  --boot-rf      bootstrap from the RF image (track 120 -> 054000)\n"
     "  --trace        print each instruction before executing it\n"
     "  --dump         dump final registers and memory\n"
     "  --help         show this message\n",
@@ -143,8 +146,10 @@ main(int argc, char** argv)
   std::uint64_t max_steps = 1000000;
   bool trace = false;
   bool dump = false;
+  bool boot_rf = false;
   const char* binary_path = nullptr;
   const char* octal_path = nullptr;
+  const char* rf_image_path = nullptr;
 
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
@@ -158,6 +163,14 @@ main(int argc, char** argv)
     }
     if (arg == "--dump") {
       dump = true;
+      continue;
+    }
+    if (arg == "--boot-rf") {
+      boot_rf = true;
+      continue;
+    }
+    if (arg == "--rf-image" && i + 1 < argc) {
+      rf_image_path = argv[++i];
       continue;
     }
     if (arg == "--binary" && i + 1 < argc) {
@@ -197,7 +210,16 @@ main(int argc, char** argv)
     return 1;
   }
 
-  if ((binary_path == nullptr) == (octal_path == nullptr)) {
+  if (boot_rf) {
+    if (rf_image_path == nullptr) {
+      std::fprintf(stderr, "--boot-rf requires --rf-image\n");
+      return 1;
+    }
+    if (binary_path != nullptr || octal_path != nullptr) {
+      std::fprintf(stderr, "--boot-rf cannot be combined with --binary/--octal\n");
+      return 1;
+    }
+  } else if ((binary_path == nullptr) == (octal_path == nullptr)) {
     std::fprintf(stderr, "exactly one of --binary or --octal is required\n");
     usage(argv[0]);
     return 1;
@@ -206,9 +228,39 @@ main(int argc, char** argv)
   pdp11 cpu;
   cpu.reset();
 
+  std::vector<std::uint8_t> rf_image;
+  if (rf_image_path != nullptr) {
+    std::ifstream image_file(rf_image_path, std::ios::binary);
+    if (!image_file) {
+      std::fprintf(stderr, "cannot open RF image: %s\n", rf_image_path);
+      return 1;
+    }
+    rf_image.assign(std::istreambuf_iterator<char>(image_file),
+                    std::istreambuf_iterator<char>());
+    cpu.unibus.device<Devices::RF11>().set_image(rf_image);
+  }
+
   std::string error;
   bool loaded = false;
-  if (binary_path != nullptr) {
+  if (boot_rf) {
+    constexpr std::uint32_t boot_offset = 01700000U; // byte 491520, track 120
+    constexpr std::uint16_t boot_load = 054000;
+    if (rf_image.size() < boot_offset + 2048U) {
+      std::fprintf(stderr, "RF image too small for boot block\n");
+      return 1;
+    }
+    for (std::uint32_t i = 0; i < 1024U; ++i) {
+      const std::uint32_t offset = boot_offset + i * 2U;
+      const std::uint16_t word = static_cast<std::uint16_t>(
+        rf_image[offset] | (rf_image[offset + 1U] << 8));
+      cpu.unibus.write_word(static_cast<std::uint16_t>(boot_load + i * 2U),
+                            word);
+    }
+    cpu.unibus.device<Devices::SwitchRegister>().set_value(0173700);
+    cpu.registers[0] = Devices::RF11::base;
+    cpu.registers[Types::program_counter] = boot_load;
+    loaded = true;
+  } else if (binary_path != nullptr) {
     loaded = load_binary(cpu, binary_path, load_address, error);
   } else {
     std::ifstream input(octal_path);
@@ -217,6 +269,7 @@ main(int argc, char** argv)
     } else {
       loaded = load_octal(cpu, input, load_address, error);
     }
+    cpu.registers[Types::program_counter] = pc_set ? pc : load_address;
   }
 
   if (!loaded) {
@@ -224,7 +277,9 @@ main(int argc, char** argv)
     return 1;
   }
 
-  cpu.registers[Types::program_counter] = pc_set ? pc : load_address;
+  if (!boot_rf) {
+    cpu.registers[Types::program_counter] = pc_set ? pc : load_address;
+  }
   cpu.unibus.device<Devices::KL11>().attach(terminal_input, terminal_output);
 
   std::uint64_t executed = 0;

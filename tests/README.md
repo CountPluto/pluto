@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-255 passed, 0 failed, 255 total (611 checks)
+261 passed, 0 failed, 261 total (628 checks)
 ```
 
 All covered instructions, CPU integration tests and Bus tests pass. The
@@ -206,6 +206,12 @@ Every branch test checks both PC and that the condition codes are unchanged.
 | `kl11_input_sets_done_and_read_clears_it` | input DONE/TKB behavior |
 | `kl11_reader_interrupt` | reader vector 060 and BR4 |
 | `kl11_punch_interrupt` | punch vector 064 and BR4 |
+| `rf11_reset_status_and_registers` | RF11 register map and RDY |
+| `rf11_read_transfers_disk_to_memory` | RF11 READ/DMA |
+| `rf11_write_transfers_memory_to_disk` | RF11 WRITE/DMA |
+| `rf11_interrupt_and_dcs_read_acknowledges` | RF11 vector 204/BR5 |
+| `rf11_boot_block_address` | RF11 track 120 boot mapping |
+| `switch_register_reads_value` | console switch register 177570 |
 
 ## Condition-code reference
 
@@ -232,7 +238,7 @@ Branch conditions follow the handbook pages 69-88.
 
 ## Test findings
 
-All 222 tests pass. The main issues found and fixed while building this suite
+All 261 tests pass. The main issues found and fixed while building this suite
 were:
 
 - register writes falling through into memory location 0;
