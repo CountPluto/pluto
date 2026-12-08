@@ -59,7 +59,6 @@ MainWindow::MainWindow(std::string image_path,
   : QMainWindow(parent), image_path_(std::move(image_path))
 {
   build_ui();
-  input_activity_timer_.start();
   console_->set_animation_enabled(show_boot_animation);
   boot();
 
@@ -87,7 +86,6 @@ MainWindow::~MainWindow()
 void
 MainWindow::inject_input(const std::string& text)
 {
-  input_activity_timer_.restart();
   const std::scoped_lock lock(input_mutex_);
   for (const char ch : text) {
     input_queue_.push_back(static_cast<std::uint8_t>(ch));
@@ -148,7 +146,6 @@ MainWindow::build_ui()
 
   console_ = new ConsoleWidget(this);
   console_->set_input_handler([this](const std::uint8_t byte) {
-    input_activity_timer_.restart();
     const std::scoped_lock lock(input_mutex_);
     input_queue_.push_back(byte);
   });
@@ -213,7 +210,7 @@ MainWindow::build_ui()
   separator2->setFrameShape(QFrame::VLine);
   separator2->setObjectName(QStringLiteral("IdentitySep"));
 
-  state_lamp_ = new QLabel(QStringLiteral("● WAIT"), identity);
+  state_lamp_ = new QLabel(QStringLiteral("● RUNNING"), identity);
   state_lamp_->setObjectName(QStringLiteral("IdentityLamp"));
   auto* lamp = state_lamp_;
 
@@ -450,32 +447,17 @@ MainWindow::update_debug_view()
     QStringLiteral("%1  %2")
       .arg(octal(cpu_.registers[Types::status]), flag_text(cpu_.registers[Types::status])));
 
-  const bool recently_active =
-    input_activity_timer_.isValid() && input_activity_timer_.elapsed() < 400;
-
   QString state = QStringLiteral("RUNNING");
-  QString lamp_text = QStringLiteral("● RUN");
+  QString lamp_text = QStringLiteral("● RUNNING");
   QString lamp_style = QStringLiteral("color: #7cffb2;");
-  if (cpu_.faulted) {
-    state = QStringLiteral("FAULT");
-    lamp_text = QStringLiteral("● FAULT");
-    lamp_style = QStringLiteral("color: #ff7d6a;");
-  } else if (cpu_.halted) {
-    state = QStringLiteral("HALT");
-    lamp_text = QStringLiteral("● HALT");
-    lamp_style = QStringLiteral("color: #ff7d6a;");
-  } else if (!running_.load()) {
+  if (!running_.load()) {
     state = QStringLiteral("PAUSED");
     lamp_text = QStringLiteral("● PAUSED");
     lamp_style = QStringLiteral("color: #ffc86a;");
-  } else if (cpu_.waiting && !recently_active) {
-    state = QStringLiteral("IDLE");
-    lamp_text = QStringLiteral("● IDLE");
-    lamp_style = QStringLiteral("color: #9aa880;");
-  } else if (cpu_.waiting && recently_active) {
-    state = QStringLiteral("ACTIVE");
-    lamp_text = QStringLiteral("● ACTIVE");
-    lamp_style = QStringLiteral("color: #7cffb2;");
+  } else if (cpu_.halted || cpu_.faulted) {
+    state = QStringLiteral("HALTED");
+    lamp_text = QStringLiteral("● HALTED");
+    lamp_style = QStringLiteral("color: #ff7d6a;");
   }
   if (state_lamp_ != nullptr) {
     state_lamp_->setText(lamp_text);

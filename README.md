@@ -84,11 +84,14 @@ GUI full-speed mode:
 - `--no-smooth` starts the GUI in throttled mode.
 - `--paused` starts the machine paused.
 
-When paused, the toolbar reads **Run**, the identity lamp turns amber
-`● PAUSED`, and the console shows a `PAUSED` badge.
+The GUI uses three primary states:
 
-Normal Unix idle state is shown as `● IDLE`, not `WAIT`. Typing briefly switches
-the indicator to `● ACTIVE`; faults and halts remain red.
+- **`● RUNNING`** — emulation is running, including Unix's internal `WAIT` idle
+- **`● PAUSED`** — the Pause button/action is active
+- **`● HALTED`** — the CPU has halted or faulted
+
+When paused, the toolbar reads **Run** and the console also shows a `PAUSED`
+badge.
 
 Console history controls:
 
