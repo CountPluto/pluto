@@ -17,6 +17,7 @@ file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/bus/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/devices/*.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/instructions/*.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/frontend/*.cpp
 )
 
 # Compile the ISA implementation directly. src/main.cpp is intentionally not
@@ -87,6 +88,7 @@ add_executable(pdp11_tests
 target_include_directories(pdp11_tests PRIVATE
   ${SRC_DIR}
   ${SRC_DIR}/instructions
+  ${CMAKE_CURRENT_SOURCE_DIR}/../frontend
   ${TEST_SUPPORT_DIR}
 )
 

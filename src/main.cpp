@@ -17,6 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "devices/kl11.hpp"
 #include "ka11.hpp"
 #include "loader.hpp"
+#include "session.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -314,37 +315,22 @@ main(int argc, char** argv)
   cpu.set_trace_io(trace_io);
   cpu.set_history(history);
 
+  std::string error;
   std::vector<std::uint8_t> rf_image;
   if (rf_image_path != nullptr) {
-    std::ifstream image_file(rf_image_path, std::ios::binary);
-    if (!image_file) {
-      std::fprintf(stderr, "cannot open RF image: %s\n", rf_image_path);
+    if (!Machine::read_rf_image(rf_image_path, rf_image, error)) {
+      std::fprintf(stderr, "%s\n", error.c_str());
       return 1;
     }
-    rf_image.assign(std::istreambuf_iterator<char>(image_file),
-                    std::istreambuf_iterator<char>());
     cpu.unibus.device<Devices::RF11>().set_image(rf_image);
   }
 
-  std::string error;
   bool loaded = false;
   if (boot_rf) {
-    constexpr std::uint32_t boot_offset = 01700000U; // byte 491520, track 120
-    constexpr std::uint16_t boot_load = 054000;
-    if (rf_image.size() < boot_offset + 2048U) {
-      std::fprintf(stderr, "RF image too small for boot block\n");
+    if (!Machine::apply_rf_boot(cpu, rf_image, error)) {
+      std::fprintf(stderr, "%s\n", error.c_str());
       return 1;
     }
-    for (std::uint32_t i = 0; i < 1024U; ++i) {
-      const std::uint32_t offset = boot_offset + i * 2U;
-      const std::uint16_t word = static_cast<std::uint16_t>(
-        rf_image[offset] | (rf_image[offset + 1U] << 8));
-      cpu.unibus.write_word(static_cast<std::uint16_t>(boot_load + i * 2U),
-                            word);
-    }
-    cpu.unibus.device<Devices::SwitchRegister>().set_value(0173700);
-    cpu.registers[0] = Devices::RF11::base;
-    cpu.registers[Types::program_counter] = boot_load;
     loaded = true;
   } else if (binary_path != nullptr) {
     loaded = load_binary(cpu, binary_path, load_address, error);

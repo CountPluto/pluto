@@ -85,7 +85,7 @@ PDP-11/20 platform.
 | M5: `login:` prompt | Done |
 | M6: run userland command | Done |
 | M7: persistent guest filesystem | Pending |
-| M8: graphical console/frontend | Pending |
+| M8: graphical console/frontend | In progress — Qt console and CPU/device sidebar |
 
 ## Pending backlog
 
@@ -118,7 +118,9 @@ PDP-11/20 platform.
 
 ### P2 — tooling and UX
 
-- Graphical KL11 console/frontend — see [FRONTEND.md](FRONTEND.md).
+- Graphical KL11 console/frontend — F0/F1 console and basic sidebar are
+  implemented; styling, trace and advanced panels remain. See
+  [FRONTEND.md](FRONTEND.md).
 - Snapshot/restore CPU, RAM and device state.
 - Optional disk image validation/mount commands.
 - Deterministic clock/interrupt option for reproducible traces.

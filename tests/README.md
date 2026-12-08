@@ -41,7 +41,7 @@ expected values.
 ## Current result
 
 ```text
-273 passed, 0 failed, 273 total (664 checks)
+277 passed, 0 failed, 277 total (674 checks)
 ```
 
 All covered instructions, CPU integration tests, Bus and device tests pass. The
@@ -248,7 +248,7 @@ Branch conditions follow the handbook pages 69-88.
 
 ## Test findings
 
-All 273 tests pass. The main issues found and fixed while building this suite
+All 277 tests pass. The main issues found and fixed while building this suite
 were:
 
 - register writes falling through into memory location 0;
@@ -271,3 +271,8 @@ The consolidated write-up, including handbook page references, is in
   need the console layer.
 - `ADDB`, `SUBB`: do not exist on the PDP-11/20; ADD and SUB are word-only.
 - `RTT`, `MARK`, `MFPI`, `MTPI`, `SPL`: PDP-11/45 instructions, not PDP-11/20.
+
+
+## Frontend
+
+Terminal-screen model tests cover printing, CRLF, wrapping, scrolling, backspace, tabs and bell.

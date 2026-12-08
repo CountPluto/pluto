@@ -40,11 +40,25 @@ public:
 
   using Input = std::optional<std::uint8_t> (*)();
   using Output = void (*)(std::uint8_t);
+  using ContextInput = std::optional<std::uint8_t> (*)(void*);
+  using ContextOutput = void (*)(void*, std::uint8_t);
 
   void attach(Input input, Output output) noexcept
   {
     input_ = input;
     output_ = output;
+    context_input_ = nullptr;
+    context_output_ = nullptr;
+    context_ = nullptr;
+  }
+
+  void attach(ContextInput input, ContextOutput output, void* context) noexcept
+  {
+    context_input_ = input;
+    context_output_ = output;
+    context_ = context;
+    input_ = nullptr;
+    output_ = nullptr;
   }
 
   void reset() noexcept
@@ -72,8 +86,10 @@ public:
       }
     }
 
-    if (input_ != nullptr && !rdr_done_) {
-      if (const std::optional<std::uint8_t> byte = input_()) {
+    if ((context_input_ != nullptr || input_ != nullptr) && !rdr_done_) {
+      const std::optional<std::uint8_t> byte =
+        context_input_ != nullptr ? context_input_(context_) : input_();
+      if (byte) {
         rdr_buffer_ = *byte;
         rdr_done_ = true;
         if (rdr_interrupt_enable_) {
@@ -149,7 +165,9 @@ public:
         break;
       case 6:
         pun_buffer_ = static_cast<std::uint8_t>(value & 0xff);
-        if (output_ != nullptr) {
+        if (context_output_ != nullptr) {
+          context_output_(context_, pun_buffer_);
+        } else if (output_ != nullptr) {
           output_(pun_buffer_);
         }
         pun_ready_ = false;
@@ -193,6 +211,9 @@ private:
 
   Input input_ = nullptr;
   Output output_ = nullptr;
+  ContextInput context_input_ = nullptr;
+  ContextOutput context_output_ = nullptr;
+  void* context_ = nullptr;
 
   mutable std::uint8_t rdr_buffer_ = 0;
   mutable bool rdr_done_ = false;

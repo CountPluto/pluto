@@ -1,0 +1,75 @@
+#include "main_window.hpp"
+
+#include <QApplication>
+#include <QCommandLineParser>
+#include <QFile>
+#include <QFileInfo>
+#include <QIODevice>
+#include <QMessageBox>
+#include <QPixmap>
+#include <QTimer>
+
+int
+main(int argc, char* argv[])
+{
+  QApplication app(argc, argv);
+  QCoreApplication::setApplicationName(QStringLiteral("pdp1120-gui"));
+  QCoreApplication::setOrganizationName(QStringLiteral("Pluto"));
+
+  QCommandLineParser parser;
+  parser.setApplicationDescription(
+    QStringLiteral("Pluto PDP-11/20 graphical console"));
+  parser.addHelpOption();
+  const QCommandLineOption image_option(
+    QStringList{ QStringLiteral("i"), QStringLiteral("rf-image") },
+    QStringLiteral("RF11 image path"),
+    QStringLiteral("path"),
+    QStringLiteral(".cache/research-unix-v2-beta/s1s2unix_rf.img"));
+  parser.addOption(image_option);
+  const QCommandLineOption screenshot_option(
+    QStringLiteral("screenshot"),
+    QStringLiteral("Render frames, save a PNG, then exit"),
+    QStringLiteral("path"));
+  parser.addOption(screenshot_option);
+  const QCommandLineOption type_option(
+    QStringLiteral("type"),
+    QStringLiteral("Inject text into the guest console (for automation)"),
+    QStringLiteral("text"));
+  parser.addOption(type_option);
+  parser.process(app);
+
+  const QString path = parser.value(image_option);
+  if (!QFileInfo::exists(path)) {
+    QMessageBox::critical(nullptr,
+                          QStringLiteral("PLUTO"),
+                          QStringLiteral("RF image not found:\n%1").arg(path));
+    return 1;
+  }
+
+  Frontend::MainWindow window(path.toStdString());
+  window.show();
+
+  if (parser.isSet(type_option)) {
+    const std::string text = parser.value(type_option).toStdString();
+    QTimer::singleShot(5000, &window, [&window, text] {
+      window.inject_input(text);
+    });
+  }
+
+  if (parser.isSet(screenshot_option)) {
+    const QString output = parser.value(screenshot_option);
+    QTimer::singleShot(15000, &app, [&window, &app, output] {
+      if (!window.grab().save(output)) {
+        QMessageBox::warning(nullptr,
+                             QStringLiteral("PLUTO"),
+                             QStringLiteral("Could not save screenshot"));
+      }
+      QFile sidecar(output + QStringLiteral(".txt"));
+      if (sidecar.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        sidecar.write(window.console_text().toUtf8());
+      }
+      app.quit();
+    });
+  }
+  return QApplication::exec();
+}

@@ -1,0 +1,383 @@
+#include "main_window.hpp"
+
+#include "console_widget.hpp"
+#include "devices/ke11a.hpp"
+#include "devices/kl11.hpp"
+#include "devices/kw11l.hpp"
+#include "devices/rf11.hpp"
+#include "devices/switch_register.hpp"
+#include "session.hpp"
+
+#include <QAction>
+#include <QApplication>
+#include <QElapsedTimer>
+#include <QFileInfo>
+#include <QFont>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSplitter>
+#include <QStatusBar>
+#include <QTimer>
+#include <QToolBar>
+#include <QVBoxLayout>
+#include <QWidget>
+
+#include <algorithm>
+#include <chrono>
+#include <thread>
+
+namespace Frontend {
+namespace {
+
+QString
+octal(const std::uint16_t value)
+{
+  return QString::number(value, 8).rightJustified(6, QLatin1Char('0'));
+}
+
+QString
+flag_text(const std::uint16_t psw)
+{
+  return QStringLiteral("N%1 Z%2 V%3 C%4")
+    .arg((psw >> 3) & 1)
+    .arg((psw >> 2) & 1)
+    .arg((psw >> 1) & 1)
+    .arg(psw & 1);
+}
+
+} // namespace
+
+MainWindow::MainWindow(std::string image_path, QWidget* parent)
+  : QMainWindow(parent), image_path_(std::move(image_path))
+{
+  build_ui();
+  boot();
+
+  timer_ = new QTimer(this);
+  timer_->setTimerType(Qt::PreciseTimer);
+  timer_->setInterval(16);
+  connect(timer_, &QTimer::timeout, this, [this] { ui_tick(); });
+  timer_->start();
+
+  worker_ = std::jthread([this](const std::stop_token stop) { worker_loop(stop); });
+  QTimer::singleShot(0, this, [this] { focus_console(); });
+}
+
+MainWindow::~MainWindow()
+{
+  if (timer_ != nullptr) {
+    timer_->stop();
+  }
+  if (worker_.joinable()) {
+    worker_.request_stop();
+    worker_.join();
+  }
+}
+
+void
+MainWindow::inject_input(const std::string& text)
+{
+  const std::scoped_lock lock(input_mutex_);
+  for (const char ch : text) {
+    input_queue_.push_back(static_cast<std::uint8_t>(ch));
+  }
+}
+
+QString
+MainWindow::console_text() const
+{
+  return console_ != nullptr ? console_->text() : QString();
+}
+
+void
+MainWindow::build_ui()
+{
+  setWindowTitle(QStringLiteral("PLUTO // PDP-11/20"));
+  resize(1280, 820);
+  setStyleSheet(QStringLiteral(
+    "QMainWindow { background: #11150f; }"
+    "QWidget { color: #d8d2b0; font-family: monospace; }"
+    "QGroupBox { border: 1px solid #59634d; border-radius: 6px;"
+    " margin-top: 12px; padding-top: 10px; background: #1d2419; }"
+    "QGroupBox::title { subcontrol-origin: margin; left: 9px;"
+    " padding: 0 4px; color: #b9d18f; }"
+    "QLabel { color: #d8d2b0; }"
+    "QPushButton { background: #293323; color: #e7dca8;"
+    " border: 1px solid #657350; border-radius: 4px; padding: 5px 10px; }"
+    "QPushButton:hover { background: #3a4830; }"
+    "QToolBar { background: #171d14; border: 0; spacing: 4px; }"
+    "QStatusBar { background: #171d14; color: #9aa880; }"));
+
+  console_ = new ConsoleWidget(this);
+  console_->set_input_handler([this](const std::uint8_t byte) {
+    const std::scoped_lock lock(input_mutex_);
+    input_queue_.push_back(byte);
+  });
+
+  auto* processor = new QGroupBox(QStringLiteral("PROCESSOR"), this);
+  auto* processor_layout = new QFormLayout(processor);
+  processor_layout->setContentsMargins(10, 14, 10, 10);
+  for (int i = 0; i < 6; ++i) {
+    registers_[static_cast<std::size_t>(i)] = new QLabel(octal(0), processor);
+    processor_layout->addRow(QStringLiteral("R%1").arg(i),
+                             registers_[static_cast<std::size_t>(i)]);
+  }
+  pc_label_ = new QLabel(octal(0), processor);
+  sp_label_ = new QLabel(octal(0), processor);
+  psw_label_ = new QLabel(QStringLiteral("000000  N0 Z0 V0 C0"), processor);
+  processor_layout->addRow(QStringLiteral("PC"), pc_label_);
+  processor_layout->addRow(QStringLiteral("SP"), sp_label_);
+  processor_layout->addRow(QStringLiteral("PSW"), psw_label_);
+
+  status_label_ = new QLabel(QStringLiteral("BOOTING"), this);
+  status_label_->setStyleSheet(QStringLiteral("color: #b9d18f; font-weight: bold;"));
+  devices_label_ = new QLabel(QStringLiteral("waiting for devices"), this);
+  devices_label_->setWordWrap(true);
+
+  auto* device_box = new QGroupBox(QStringLiteral("DEVICES"), this);
+  auto* device_layout = new QVBoxLayout(device_box);
+  device_layout->setContentsMargins(10, 14, 10, 10);
+  device_layout->addWidget(devices_label_);
+
+  auto* side = new QWidget(this);
+  side->setMinimumWidth(290);
+  side->setMaximumWidth(380);
+  auto* side_layout = new QVBoxLayout(side);
+  side_layout->setContentsMargins(8, 8, 8, 8);
+  side_layout->addWidget(status_label_);
+  side_layout->addWidget(processor);
+  side_layout->addWidget(device_box);
+  side_layout->addStretch(1);
+
+  auto* splitter = new QSplitter(Qt::Horizontal, this);
+  splitter->addWidget(console_);
+  splitter->addWidget(side);
+  splitter->setStretchFactor(0, 1);
+  splitter->setStretchFactor(1, 0);
+  splitter->setSizes({ 930, 320 });
+  setCentralWidget(splitter);
+
+  auto* toolbar = addToolBar(QStringLiteral("Machine"));
+  toolbar->setMovable(false);
+  auto* run_action = toolbar->addAction(QStringLiteral("Run / Pause"));
+  auto* step_action = toolbar->addAction(QStringLiteral("Step"));
+  auto* reset_action = toolbar->addAction(QStringLiteral("Reset + Boot"));
+  connect(run_action, &QAction::triggered, this, [this] {
+    set_running(!running_.load());
+  });
+  connect(step_action, &QAction::triggered, this, [this] {
+    set_running(false);
+    step_once();
+  });
+  connect(reset_action, &QAction::triggered, this, [this] { boot(); });
+
+  statusBar()->showMessage(QStringLiteral("PLUTO online"));
+}
+
+void
+MainWindow::boot()
+{
+  std::string error;
+  std::vector<std::uint8_t> image;
+  if (!Machine::read_rf_image(image_path_, image, error)) {
+    QMessageBox::critical(this, QStringLiteral("PLUTO"), QString::fromStdString(error));
+    set_running(false);
+    return;
+  }
+
+  {
+    const std::scoped_lock lock(machine_mutex_);
+    cpu_.reset();
+    cpu_.unibus.device<Devices::RF11>().set_image(image);
+    if (!Machine::apply_rf_boot(cpu_, image, error)) {
+      set_running(false);
+    } else {
+      cpu_.unibus.device<Devices::KL11>().attach(
+        &MainWindow::console_input, &MainWindow::console_output, this);
+    }
+  }
+  if (!error.empty() && !running_.load()) {
+    QMessageBox::critical(this, QStringLiteral("PLUTO"), QString::fromStdString(error));
+    return;
+  }
+
+  {
+    const std::scoped_lock lock(input_mutex_);
+    input_queue_.clear();
+  }
+  {
+    const std::scoped_lock lock(output_mutex_);
+    output_queue_.clear();
+  }
+  if (console_ != nullptr) {
+    console_->clear();
+  }
+  console_bytes_ = 0;
+  executed_.store(0);
+  set_running(true);
+  update_debug_view();
+  focus_console();
+}
+
+void
+MainWindow::set_running(const bool running)
+{
+  running_.store(running);
+  if (run_button_ != nullptr) {
+    run_button_->setText(running ? QStringLiteral("Pause") : QStringLiteral("Run"));
+  }
+}
+
+void
+MainWindow::worker_loop(const std::stop_token stop)
+{
+  using clock = std::chrono::steady_clock;
+  while (!stop.stop_requested()) {
+    if (!running_.load()) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      continue;
+    }
+
+    std::uint64_t completed = 0;
+    const auto start = clock::now();
+    {
+      const std::scoped_lock lock(machine_mutex_);
+      while (clock::now() - start < std::chrono::milliseconds(2) &&
+             !cpu_.faulted && !cpu_.halted) {
+        if (cpu_.waiting) {
+          for (int i = 0; i < 1024 && cpu_.waiting; ++i) {
+            (void)cpu_.step();
+          }
+        } else if (!cpu_.step()) {
+          break;
+        } else {
+          ++completed;
+        }
+      }
+    }
+    if (completed != 0) {
+      executed_.fetch_add(completed, std::memory_order_relaxed);
+    }
+    std::this_thread::yield();
+  }
+}
+
+void
+MainWindow::ui_tick()
+{
+  std::deque<std::uint8_t> pending;
+  {
+    const std::scoped_lock lock(output_mutex_);
+    pending.swap(output_queue_);
+  }
+  if (!pending.empty()) {
+    for (const std::uint8_t byte : pending) {
+      console_->feed(byte);
+      ++console_bytes_;
+    }
+    console_->refresh();
+  }
+  update_debug_view();
+}
+
+void
+MainWindow::step_once()
+{
+  {
+    const std::scoped_lock lock(machine_mutex_);
+    if (cpu_.faulted || cpu_.halted) {
+      return;
+    }
+    if (cpu_.waiting) {
+      (void)cpu_.step();
+    } else if (cpu_.step()) {
+      executed_.fetch_add(1, std::memory_order_relaxed);
+    }
+  }
+  console_->refresh();
+  update_debug_view();
+}
+
+void
+MainWindow::update_debug_view()
+{
+  const std::scoped_lock lock(machine_mutex_);
+  for (int i = 0; i < 6; ++i) {
+    registers_[static_cast<std::size_t>(i)]->setText(
+      octal(cpu_.registers[static_cast<std::size_t>(i)]));
+  }
+  pc_label_->setText(octal(cpu_.registers[Types::program_counter]));
+  sp_label_->setText(octal(cpu_.registers[Types::stack_pointer]));
+  psw_label_->setText(
+    QStringLiteral("%1  %2")
+      .arg(octal(cpu_.registers[Types::status]), flag_text(cpu_.registers[Types::status])));
+
+  QString state = QStringLiteral("RUNNING");
+  if (cpu_.faulted) {
+    state = QStringLiteral("FAULT");
+  } else if (cpu_.halted) {
+    state = QStringLiteral("HALT");
+  } else if (cpu_.waiting) {
+    state = QStringLiteral("WAIT");
+  } else if (!running_.load()) {
+    state = QStringLiteral("PAUSED");
+  }
+  status_label_->setText(
+    QStringLiteral("%1   %2 instructions   %3 console bytes")
+      .arg(state)
+      .arg(executed_.load())
+      .arg(console_bytes_));
+
+  const std::uint16_t lks = cpu_.unibus.read_word(Devices::KW11L::base);
+  const std::uint16_t tks = cpu_.unibus.read_word(Devices::KL11::base);
+  const std::uint16_t tps = cpu_.unibus.read_word(Devices::KL11::base + 4);
+  const std::uint16_t dcs = cpu_.unibus.read_word(Devices::RF11::base);
+  const std::uint16_t ke_ac = cpu_.unibus.read_word(Devices::KE11A::base + 2);
+  devices_label_->setText(
+    QStringLiteral("KL11  TKS %1  TPS %2\n"
+                   "KW11  LKS %3\n"
+                   "RF11  DCS %4\n"
+                   "KE11  AC  %5\n"
+                   "SW    173700")
+      .arg(octal(tks), octal(tps), octal(lks), octal(dcs), octal(ke_ac)));
+
+  statusBar()->showMessage(
+    QStringLiteral("PC %1  PSW %2  %3 instructions")
+      .arg(octal(cpu_.registers[Types::program_counter]),
+           octal(cpu_.registers[Types::status]))
+      .arg(executed_.load()));
+}
+
+void
+MainWindow::focus_console()
+{
+  if (console_ != nullptr) {
+    console_->setFocus(Qt::OtherFocusReason);
+  }
+}
+
+std::optional<std::uint8_t>
+MainWindow::console_input(void* context)
+{
+  auto* window = static_cast<MainWindow*>(context);
+  const std::scoped_lock lock(window->input_mutex_);
+  if (window->input_queue_.empty()) {
+    return std::nullopt;
+  }
+  const std::uint8_t byte = window->input_queue_.front();
+  window->input_queue_.pop_front();
+  return byte;
+}
+
+void
+MainWindow::console_output(void* context, const std::uint8_t byte)
+{
+  auto* window = static_cast<MainWindow*>(context);
+  const std::scoped_lock lock(window->output_mutex_);
+  window->output_queue_.push_back(byte);
+}
+
+} // namespace Frontend

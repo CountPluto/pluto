@@ -45,10 +45,19 @@ backlog.
 
 ## Run Unix v2
 
+CLI:
+
 ```sh
 ./build/pdp1120 \
   --rf-image .cache/research-unix-v2-beta/s1s2unix_rf.img \
   --boot-rf
+```
+
+Qt GUI:
+
+```sh
+./build/pdp1120-gui \
+  --rf-image .cache/research-unix-v2-beta/s1s2unix_rf.img
 ```
 
 At `login:` use `root`; the password is `root`.

@@ -1,6 +1,10 @@
 # Pluto Frontend Plan
 
-Status: proposal. No GUI code has been added yet.
+Status: F0/F1 implemented. A Qt 6 console window, worker-thread CPU runner,
+login boot, console input, and a basic CPU/device sidebar are in place.
+Screenshots from the headless smoke test: `llm/frontend-login.png` and
+`llm/frontend-shell.png`. Retro styling, trace and advanced instrumentation
+remain.
 
 ## Direction
 
@@ -62,6 +66,19 @@ it remains unit-testable. Add `QOpenGLWidget`/shader effects only if the
 
 - **CMake option** `PLUTO_BUILD_GUI` (default on when Qt 6 is found).
 - Keep the CLI `pdp1120` unchanged; add `pdp1120-gui`.
+
+### Implemented in F0/F1
+
+- `pdp11_core` static core library shared by CLI and GUI.
+- Shared `Machine::read_rf_image` / `Machine::apply_rf_boot` session helpers.
+- Qt 6 `QMainWindow` with toolbar controls.
+- Custom `QPainter` console with scanlines and a fitted 80x24 monospace grid.
+- Worker-thread CPU execution with mutex-protected debug snapshots and a
+  console output queue.
+- KL11 context-aware input/output callbacks.
+- Login and shell input verified headlessly.
+- Headless screenshot/console-text smoke option:
+  `--screenshot FILE` and `--type TEXT`.
 
 ## Screen layout
 
