@@ -79,6 +79,45 @@ pdp11::set_debug_stream(std::FILE* stream) noexcept
 }
 
 void
+pdp11::set_history(const bool enabled) noexcept
+{
+  history_enabled_ = enabled;
+  history_position_ = 0;
+  history_size_ = 0;
+}
+
+void
+pdp11::record_history()
+{
+  if (!history_enabled_) {
+    return;
+  }
+  history_[history_position_] = registers[program_counter];
+  history_position_ = (history_position_ + 1) % history_capacity;
+  if (history_size_ < history_capacity) {
+    ++history_size_;
+  }
+}
+
+void
+pdp11::dump_history(std::FILE* stream, std::size_t count) const
+{
+  if (stream == nullptr || history_size_ == 0 || count == 0) {
+    return;
+  }
+  if (count > history_size_) {
+    count = history_size_;
+  }
+  std::fprintf(stream, "HISTORY (last %zu):\n", count);
+  const std::size_t start =
+    (history_position_ + history_capacity - count) % history_capacity;
+  for (std::size_t i = 0; i < count; ++i) {
+    std::fprintf(stream, "  %06o\n",
+                 history_[(start + i) % history_capacity]);
+  }
+}
+
+void
 pdp11::snapshot_watches()
 {
   for (std::size_t i = 0; i < watch_count_; ++i) {
@@ -185,6 +224,7 @@ pdp11::step()
     return false;
   }
 
+  record_history();
   snapshot_watches();
   const auto finish = [this](const bool result) {
     report_watch_changes();

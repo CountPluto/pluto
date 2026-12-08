@@ -49,6 +49,8 @@ struct pdp11
   void watch_byte(std::uint16_t address);
   void watch_word(std::uint16_t address);
   void set_trace_io(bool enabled);
+  void set_history(bool enabled) noexcept;
+  void dump_history(std::FILE* stream, std::size_t count) const;
   void set_debug_stream(std::FILE* stream) noexcept;
 
   static constexpr std::uint16_t trap_vector = 000004;
@@ -71,7 +73,13 @@ private:
   std::array<Watch, max_watches> watches_{};
   std::size_t watch_count_ = 0;
   std::FILE* debug_stream_ = stderr;
+  static constexpr std::size_t history_capacity = 1024;
+  std::array<std::uint16_t, history_capacity> history_{};
+  std::size_t history_position_ = 0;
+  std::size_t history_size_ = 0;
+  bool history_enabled_ = false;
 
+  void record_history();
   void snapshot_watches();
   void report_watch_changes();
   void add_watch(std::uint16_t address, bool word);

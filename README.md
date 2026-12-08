@@ -60,6 +60,7 @@ Options:
 --boot-rf         bootstrap from the RF image
 --trace           print each instruction before executing it
 --trace-io        log I/O reads/writes with CPU state
+--history         print the last 64 PCs on exit
 --stop-at ADDR    stop before the instruction at ADDR
 --watch ADDR      report byte changes at ADDR
 --watch-word ADDR report word changes at ADDR

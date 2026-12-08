@@ -63,6 +63,7 @@ usage(const char* program)
     "  --boot-rf      bootstrap from the RF image (track 120 -> 054000)\n"
     "  --trace        print each instruction before executing it\n"
     "  --trace-io     log I/O reads/writes with CPU state\n"
+    "  --history      print the last 64 PCs on exit\n"
     "  --stop-at ADDR stop before executing the instruction at ADDR\n"
     "  --watch ADDR   watch one byte at ADDR for changes\n"
     "  --watch-word A watch one word at ADDR for changes\n"
@@ -152,6 +153,7 @@ main(int argc, char** argv)
   std::uint64_t max_steps = 1000000;
   bool trace = false;
   bool trace_io = false;
+  bool history = false;
   bool dump = false;
   bool boot_rf = false;
   bool stop_set = false;
@@ -181,6 +183,10 @@ main(int argc, char** argv)
     }
     if (arg == "--trace-io") {
       trace_io = true;
+      continue;
+    }
+    if (arg == "--history") {
+      history = true;
       continue;
     }
     if (arg == "--stop-at" && i + 1 < argc) {
@@ -304,6 +310,7 @@ main(int argc, char** argv)
     cpu.watch_word(address);
   }
   cpu.set_trace_io(trace_io);
+  cpu.set_history(history);
 
   std::vector<std::uint8_t> rf_image;
   if (rf_image_path != nullptr) {
@@ -373,6 +380,10 @@ main(int argc, char** argv)
       break;
     }
     ++executed;
+  }
+
+  if (history) {
+    cpu.dump_history(stderr, 64);
   }
 
   if (dump) {
